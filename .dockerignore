@@ -1,0 +1,15 @@
+**
+!requirements.txt
+!backend/
+!backend/**
+!frontend/
+!frontend/*.jsx
+!frontend/package*.json
+!frontend/index.html
+!frontend/style.css
+!data/
+!data/*.json
+**/__pycache__/
+**/node_modules/
+.env
+.local/

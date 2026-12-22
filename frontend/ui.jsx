@@ -1,0 +1,258 @@
+import {Account,Connections,Preferences,api} from "./account"
+import React,{useEffect,useState,useRef,useMemo} from "react"
+import {Store,ArrowLeft,ChevronRight} from "lucide-react"
+import {createRoot} from "react-dom/client"
+import {ShoppingBag,MapPin,ChevronDown,Clock3,Sparkles,Search,SlidersHorizontal,ArrowUp,Plus,Minus,ArrowRight,X,Settings2,Leaf,Flame,Star,Utensils,ReceiptText,Workflow,ShieldCheck,Trash2,RefreshCw,Check,MessageCircle,ChefHat} from "lucide-react"
+import {Food} from "./food"
+
+const money=n=>"₹"+n.toLocaleString("en-IN")
+const diets={any:"All food",veg:"Vegetarian",jain:"Jain",egg:"Eggetarian",nonveg:"Non-veg inclusive",meat_only:"Non-veg only"}
+const names=a=>a.map(x=>x.replace("_"," ")).join(", ")
+const initial={q:"",sort:"recommended",spicy:false,cuisine:"",rid:"",limit:4}
+// One city in this dataset contains at most 20 restaurants × 25 dishes.
+// Fetch the eligible city menu once per update, then paginate whole restaurants.
+
+function byRestaurant(dishes,sort="recommended"){
+ const groups=new Map()
+ for(const d of dishes){
+   const id=d.restaurant_id
+   if(!groups.has(id))groups.set(id,{id,name:d.restaurant,cuisine:d.cuisine,dishes:[]})
+   groups.get(id).dishes.push(d)
+ }
+ const list=[...groups.values()]
+ if(sort==="price"||sort==="eta"){
+   for(const g of list)g.dishes.sort((a,b)=>a[sort]-b[sort])
+   list.sort((a,b)=>a.dishes[0][sort]-b.dishes[0][sort])
+ }
+ return list
+}
+function results(menu,f){
+ const words=f.q.trim().toLowerCase().split(/\s+/)
+ const pool=menu.filter(d=>(!f.rid||f.rid===d.restaurant_id)&&(!f.cuisine||f.cuisine===d.cuisine)&&(!f.spicy||d.spice_level>=4))
+ const match=(...fields)=>{const text=fields.join(" ").toLowerCase();return words.every(w=>text.includes(w))}
+ const dishes=pool.filter(d=>match(d.name,d.id))
+ // A dish search such as “dosa” must not include unrelated food from Dosa Co.
+ if(f.rid||dishes.length)return byRestaurant(dishes,f.sort)
+ return byRestaurant(pool.filter(d=>match(d.name,d.id,d.restaurant,d.restaurant_id,d.cuisine)),f.sort)
+}
+const welcome={text:"Hi, I’m Genie! Tell me what you’re craving, your budget, or any allergies. I’ll help you find a meal."}
+const brand=<div className="flex items-center gap-2"><Logo/><strong className="brand">Twiggy<span> Genie</span></strong></div>
+const samples=["Spicy veg under ₹300, no peanuts","Jain lunch without gluten","Dosa in 30 minutes"]
+
+function Logo({small=false}){
+ return <svg aria-hidden="true" width={small?35:42} viewBox="0 0 50 50">
+   <path d="M7 30C4 13 14 7 25 8S46 20 43 34Q40 44 27 44C16 44 11 36 2 42Q8 37 7 30" fill="#f26734"/>
+   <path d="M22 9Q22 0 14 2Q13 9 22 9M24 8Q26-1 36 1Q34 9 24 8" fill="#197454"/>
+   <ellipse cx="18" cy="25" rx="2.1" ry="3.3" fill="#fff"/><ellipse cx="32" cy="25" rx="2.1" ry="3.3" fill="#fff"/>
+   <path d="M21 31Q25 36 29 31" stroke="white" strokeWidth="2.4" fill="none" strokeLinecap="round"/>
+   <path d="M42 4Q42 11 49 12Q42 13 42 20Q41 13 35 12Q41 11 42 4" fill="#f8a023"/>
+ </svg>
+}
+function Modal({title,close,children}){
+ const ref=useRef(null)
+ useEffect(()=>{ref.current.showModal();return ()=>ref.current?.close()},[])
+ return <dialog ref={ref} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}} aria-label={title}>
+   <div className="pad"><div className="row mb-5"><h2>{title}</h2><button aria-label="Close" className="circle" onClick={close}><X/></button></div>{children}</div>
+ </dialog>
+}
+
+function App(){
+ const [s,S]=useState(),[filters,F]=useState(initial),[modal,M]=useState("")
+ const [chat,H]=useState([welcome]),[prompt,T]=useState(""),[mobile,B]=useState(false),[toast,N]=useState(""),[failure,E]=useState("")
+ const [focus,D]=useState(null),[busy,U]=useState(false),[thinking,setThinking]=useState(false)
+ const messages=useRef(),previous=useRef(initial),timeout=useRef(),queue=useRef(Promise.resolve())
+ const groups=useMemo(()=>results(s?.menu||[],filters),[s?.menu,filters])
+ const [expanded,expand]=useState({})
+ function notify(msg){clearTimeout(timeout.current);N(msg);timeout.current=setTimeout(()=>N(""),4300)}
+ function close(){M("");N("")}
+ function run(action="state",params={}){
+    const exec=async()=>{
+      if(action!=="state") U(true)
+      try{
+       const {dish_id,quantity,id,step,external,order_id}=params
+       const route={
+        add_to_cart:["cart/items","POST",params],update_cart_item:["cart/items/"+dish_id,"PATCH",{quantity}],
+        clear_cart:["cart","DELETE"],chat:["chat","POST",params],reset_search:["chat","DELETE"],
+        request_confirmation:["confirmations","POST"],discard:["confirmations","DELETE"],
+        approve:["confirmations/"+id+"/approve","POST",{step,external}],
+        cancel_order:["orders/"+order_id+"/cancel","POST"]
+       }[action]
+       const data=route?await api(...route):{}
+       const state=await api("state")
+       S(state)
+       if(action==="chat"||action==="reset_search")H([welcome,...state.messages])
+       return {...state,...data}
+      }catch(e){
+       if(e.status===401)S(null)
+       else {notify(e.message);E(e.message);if(action!=="state")api("state").then(S).catch(()=>{})}
+       return {error:e.message}
+      }
+      finally{U(false)}
+    }
+    return queue.current=queue.current.then(exec,exec)
+ }
+ function filter(delta){F(f=>({...f,limit:initial.limit,...delta}));if(!delta.limit)expand({})}
+ function openMenu(rid){
+   if(!filters.rid)previous.current={...filters,scroll:window.scrollY}
+   filter({...initial,rid,sort:filters.sort});close();B(false);window.scrollTo(0,0)
+ }
+ function back(){
+   const {scroll,...saved}=previous.current
+   filter(saved);requestAnimationFrame(()=>window.scrollTo(0,scroll||0))
+ }
+ useEffect(()=>{run().then(r=>{
+   if(r.messages)H([welcome,...r.messages])
+   if(r.pending&&new URLSearchParams(location.search).has("review"))M("Cart")
+ })},[])
+ useEffect(()=>{const i=setInterval(()=>{if(modal==="Orders"||modal==="Cart"||modal==="My account")run()},4000);return ()=>clearInterval(i)},[modal])
+ useEffect(()=>{if(messages.current)messages.current.scrollTop=messages.current.scrollHeight},[chat,mobile])
+ if(s===null)return <Account brand={brand}/>
+ if(!s)return <div className="p-10">{failure||"Opening the kitchen…"}</div>
+ const cfg=s
+ async function logout(){await api("auth/logout","POST");location.replace("/")}
+ function prefs(){M("Preferences")}
+ async function saved(){const r=await run();if(r.error)return;H([welcome,...(r.messages||[])]);filter(initial);expand({});close();notify("Delivery preferences saved.")}
+ if(s.onboarding)return <main className="setup"><div className="mb-5">{brand}</div><section className="pad login"><h2>Welcome, {s.account.name}</h2><p>Where would you like to order?</p><Preferences s={s} onSaved={saved} logout={logout}/></section></main>
+ const count=s.items.reduce((a,x)=>a+x.qty,0),pending=s.pending,limit=s.limits
+ async function send(t){
+   if(!t.trim()||busy)return
+   T("");setThinking(true);H(h=>[...h,{user:true,text:t}])
+   const r=await run("chat",{text:t})
+   setThinking(false)
+   if(r.error)H(h=>[...h,{text:r.error}])
+   if(r.action==="review")M("Cart")
+ }
+ async function add(d,quantity=1){
+   const r=await run("add_to_cart",{dish_id:d.id,quantity})
+   if(!r.error){if(modal==="Dish details")close();if(modal!=="Cart")notify(d.name+" added to cart")}
+ }
+ function resetChat(){H([welcome]);run("reset_search");T("")}
+ const controls=(d,quantity=1)=>{
+   const n=s.items.find(i=>i.id===d.id)?.qty||0
+   return n?<div className="counter"><button aria-label={"Decrease "+d.name} onClick={()=>run("update_cart_item",{dish_id:d.id,quantity:n-1})}><Minus/></button>{n}
+    <button aria-label={"Increase "+d.name} onClick={()=>add(d)}><Plus/></button></div>:
+    <button className="add" aria-label={"Add "+d.name} onClick={()=>add(d,quantity)}><Plus/> Add{quantity>1?" ×"+quantity:""}</button>
+ }
+ function detail(d){D(d);M("Dish details")}
+ const bag=<button className="solid bag" onClick={()=>{run();M("Cart")}}><ShoppingBag/><span>Cart</span><em>{count}</em></button>
+ const alert=toast&&<div role="status" className="toast" onClick={()=>N("")}>{toast}</div>
+ const label={Cart:pending?"Review order":"Your cart",Orders:"My orders","Dish details":focus?.restaurant}
+ const activeRestaurant=s.menu.find(d=>d.restaurant_id===filters.rid)
+ const searching=filters.q.trim()||filters.spicy||filters.cuisine
+ const stickyLimits=[...limit.diets.map(d=>diets[d]),...limit.allergies.map(a=>"No "+a.replace("_"," ")),limit.budget!=null&&("Max "+money(limit.budget)),limit.minutes!=null&&(limit.minutes+" min")].filter(Boolean)
+ const actions=<><button onClick={()=>{run();M("Orders")}}><ReceiptText/>My orders</button><button onClick={()=>{run();M("My account")}}><Workflow/>My account</button></>
+ return <>
+ <header><div className="wrap row">
+   <div className="flex items-center gap-2"><Logo/><strong className="brand">Twiggy<span> Genie</span></strong></div>
+   <button className="loc" onClick={prefs}><MapPin/><span>{s.address} · {s.city}</span><ChevronDown/></button>
+   <nav>{actions}</nav>
+   <div className="flex gap-2 items-center"><button className="circle" aria-label="Preferences" title="Preferences" onClick={prefs}><Settings2/></button>{bag}</div>
+ </div></header>
+ <div className="phoneNav">{actions}</div>
+ <main className="wrap">
+  <section className="min-w-0">
+    <div className="hero">
+      <Food hero/>
+      <div className="relative"><div className="label"><Sparkles/> FIND YOUR NEXT MEAL</div>
+        <h1>What’s cooking,<br/><i>{s.city}?</i></h1>
+        <div className="search"><Search/><input aria-label="Search dishes or restaurants" placeholder={filters.rid?"Search this menu":"Search dishes or restaurants"} value={filters.q} onChange={e=>filter({q:e.target.value})}/>{filters.q&&<button aria-label="Clear query" onClick={()=>filter({q:""})}><X/></button>}</div>
+      </div>
+    </div>
+    {filters.rid&&<button className="textlink mt-4" onClick={back}><ArrowLeft/>Back to restaurants</button>}
+    <div className="row mt-6 mb-4 gap-2"><h2>{filters.rid?"Restaurant menu":searching?"Search results":"Restaurants near you"}</h2>
+      <label className="sort"><SlidersHorizontal/><select aria-label="Sort" value={filters.sort} onChange={e=>filter({sort:e.target.value})}>
+         <option value="recommended">Recommended</option><option value="price">Price: low first</option><option value="eta">Fastest first</option></select><ChevronDown/></label>
+    </div>
+    <div className="chips">
+      <button className={!searching?"on":""} onClick={()=>filter({...initial,rid:filters.rid})}><Utensils/>{filters.rid?"All dishes":"All restaurants"}</button>
+      <button className={filters.spicy?"on":""} onClick={()=>filter({spicy:!filters.spicy})}><Flame color={filters.spicy?"white":"#e95529"}/>Spicy</button>
+      <button onClick={prefs}><Leaf color="#257653"/>{s.diet==="any"?"Diet & allergies":diets[s.diet]}</button>
+      {!filters.rid&&<select aria-label="Cuisine" className="chip" value={filters.cuisine} onChange={e=>filter({cuisine:e.target.value})}><option value="">All cuisines</option>{cfg.cuisines.map(c=><option key={c}>{c}</option>)}</select>}
+      {searching&&<button onClick={()=>filter({...initial,rid:filters.rid})}>Clear <X/></button>}
+    </div>
+    {(stickyLimits.length>0||limit.unverified_restriction)&&<div className="hint mb-4"><ShieldCheck/>{limit.unverified_restriction?"Ordering paused. Verify your restriction with the restaurant before resetting chat limits.":stickyLimits.join(" · ")} {Object.keys(s.extra).length>0&&<button onClick={resetChat}>Reset chat limits</button>}</div>}
+    {groups.slice(0,filters.limit).map(g=>{
+     const all=filters.rid||expanded[g.id]||groups.length===1
+     const n=g.dishes.length
+     return <section key={g.id} className="venue" data-restaurant={g.id} aria-label={g.name}>
+      <div className="venueHead">
+       <div className="storeIcon"><Store/></div>
+       <div className="flex-1 min-w-0">
+        <h3>{filters.rid?g.name:<button onClick={()=>openMenu(g.id)}>{g.name}</button>}</h3>
+        <small>{g.cuisine} · {n} {searching?(n===1?"match":"matches"):(n===1?"dish":"dishes")} · From {Math.min(...g.dishes.map(d=>d.eta))} min</small>
+       </div>
+       {!filters.rid&&<button className="menuLink" onClick={()=>openMenu(g.id)}>View menu <ChevronRight/></button>}
+      </div>
+      <div className="cards">{g.dishes.slice(0,all?n:3).map((d,i)=><article key={d.id} data-dish={d.id}>
+       <button className={"art tone"+(i%6)} onClick={()=>detail(d)} aria-label={"View "+d.name}><Food dish={d}/><span className="rate"><Star size={13} fill="#ed9f19" stroke="#ed9f19"/>{d.rating.toFixed(1)}</span></button>
+       <div className="info">
+         <button className="title" onClick={()=>detail(d)}><b className={"dot "+d.veg_type}/><span>{d.name}</span></button>
+         <div className="row mt-2 text-xs text-stone-500"><span className="inline-flex items-center gap-1"><Clock3 size={14}/>{d.eta} min</span><span>{d.veg_type==="nonveg"?"Non-veg":d.veg_type==="egg"?"Egg":d.jain_friendly?"Jain friendly":"Veg"}</span></div>
+         <div className="row mt-4"><strong className="text-lg">{money(d.price)}</strong>{controls(d)}</div>
+       </div>
+    </article>)}</div>
+     {!filters.rid&&groups.length>1&&n>3&&<button className="showItems" aria-expanded={!!all} onClick={e=>{
+       const section=e.currentTarget.closest(".venue")
+       expand({...expanded,[g.id]:!all})
+       if(all)requestAnimationFrame(()=>section.scrollIntoView({block:"start"}))
+     }}>{all?"Show fewer":("Show all "+n+(searching?" matches":" dishes"))}<ChevronDown/></button>}
+    </section>})}
+    {!groups.length&&<div className="empty"><ChefHat/><h3>No matches {filters.rid?"at "+(activeRestaurant?.restaurant||"this restaurant"):"in "+s.city}</h3><p>Try a different dish or check your current filters.</p><button className="bordered" onClick={()=>filter(initial)}>Show all restaurants</button></div>}
+    {groups.length>filters.limit&&<button className="bordered mx-auto mt-6" onClick={()=>filter({limit:filters.limit+4})}>More restaurants · {filters.limit} of {groups.length}<ChevronDown/></button>}
+    <p className="my-6 text-center text-xs text-stone-500">Illustrations represent dish types. Prices and menu labels come from the challenge dataset.</p>
+  </section>
+  <aside className={mobile?"mobile":""}>
+    <div className="row chatHead"><div className="flex gap-3 items-center"><div className="avatar"><Logo small/></div><div><h3>Ask Genie</h3><small>{s.model?"Gemini + LangGraph":"LangGraph · Offline mode"}</small></div></div>
+     <div className="flex"><button aria-label="Reset chat" title="Reset chat and chat limits" onClick={resetChat}><RefreshCw/></button><button aria-label="Close chat" className="hideChat" onClick={()=>B(false)}><X/></button></div>
+    </div>
+    <div className="messages" ref={messages} aria-live="polite">
+      {chat.map((m,i)=><div className={m.user?"user":"genie"} key={i}>
+        <div className="bubble">{m.text}</div>{m.mode&&<small>{m.mode} {m.trace?.length?"· "+m.trace.join(" → "):""}</small>}
+        {m.picks&&byRestaurant(m.picks).map(g=><section className="chatVenue" key={g.id} data-restaurant={g.id}>
+          <button className="menuLink" onClick={()=>openMenu(g.id)}>{g.name}<ChevronRight/></button>
+          {g.dishes.map(d=><div className="pick" key={d.id} data-dish={d.id}>
+          <button className="text-left" onClick={()=>detail(d)}><strong>{m.picks.indexOf(d)+1}. {d.name}</strong><small>{money(d.price)} · {d.eta} min · {d.id}</small></button>{controls(d,m.search?.quantity)}</div>)}
+        </section>)}
+      </div>)}
+      {thinking&&<div className="genie" role="status"><div className="bubble">Checking your request…</div></div>}
+      {chat.length===1&&<><div className="try">TRY ASKING</div>{samples.map(x=><button className="suggest" key={x} onClick={()=>send(x)}>{x}<ArrowUp/></button>)}</>}
+    </div>
+    <div className="chatFoot">
+      {count>0&&<button className="solid wide mb-3" onClick={()=>M("Cart")}><ShoppingBag/>{count} in cart · {money(s.quote.total)}<ArrowRight/></button>}
+      <form onSubmit={e=>{e.preventDefault();send(prompt)}}><input aria-label="Ask Genie" maxLength={400} placeholder="Ask Genie for a meal…" value={prompt} onChange={e=>T(e.target.value)}/><button aria-label="Send message" disabled={!prompt.trim()||busy}><ArrowUp/></button></form>
+      <button className="footlink" onClick={()=>M("My account")}><ShieldCheck/>View tool activity <ArrowRight/></button>
+    </div>
+  </aside>
+ </main>
+ <button className="solid chatOpen" onClick={()=>B(true)}><MessageCircle/>Ask Genie</button>
+ {modal?<Modal title={label[modal]||modal} close={close}>
+   {modal==="Preferences"&&<Preferences s={s} onSaved={saved} logout={logout}/>}
+   {modal==="Dish details"&&<><div className="art tone2 rounded-2xl"><Food dish={focus}/></div>
+     <h3 className="mt-4">{focus.name} · {money(focus.price)}</h3><p>{focus.cuisine} · {focus.id} · {focus.eta} min</p>
+     <div className="box"><p>Diet · {focus.veg_type}{focus.jain_friendly?" · Jain friendly":""}</p><p>Spice · {focus.spice_level}/5</p><p>Listed allergens · {names(focus.allergens)||"None listed"}</p><p>Prep {focus.prep_minutes} min + travel {focus.eta-focus.prep_minutes} min</p></div>
+     <div className="row"><button className="bordered" onClick={()=>openMenu(focus.restaurant_id)}>See menu</button>{controls(focus)}</div></>}
+   {modal==="Cart"&&(!count?<div className="empty"><ShoppingBag/><h3>Your cart is empty</h3><button className="bordered" onClick={close}>Browse dishes</button></div>:<>
+    <div className="row"><h3>{s.items[0].restaurant}</h3><button aria-label="Clear cart" onClick={()=>run("clear_cart")}><Trash2/></button></div>
+    {s.items.map(d=><div key={d.id} className="row line"><div><b>{d.name}</b><small>{money(d.price)} each · {d.id}</small><small>Allergens · {names(d.allergens)||"None listed"}</small></div>{controls(d)}</div>)}
+    <button className="textlink" onClick={()=>openMenu(s.items[0].restaurant_id)}>Add more from this restaurant <ArrowRight/></button>
+    <div className="box"><div className="row"><span>{s.address} · {s.city}</span><span>{s.quote.minutes??"—"} min</span></div><div className="row mt-3"><h3>Total</h3><h3>{money(s.quote.total)}</h3></div></div>
+    {s.blocked&&<p className="warn">{s.blocked}</p>}
+    {pending?<><p>{pending.required===2?"Above ₹2,000. Two separate approvals required. ":""}Review valid until {new Date(pending.expires*1000).toLocaleTimeString()}.</p>
+      <button className="solid wide my-3" disabled={busy||!!s.blocked||pending.approvals===pending.required} onClick={async()=>{const r=await run("approve",{id:pending.id,step:pending.approvals+1});if(r.placed){M("Orders");notify("Order placed.")}else if(r.error)await run("discard")}}>
+       {pending.approvals===pending.required?"Approved for MCP":pending.required===2&&!pending.approvals?"Approve total · 1 of 2":pending.required===2?"Confirm order · 2 of 2":"Confirm order"}</button>
+      {pending.approvals+1===pending.required&&<button className="textlink mx-auto" onClick={()=>run("approve",{id:pending.id,step:pending.approvals+1,external:true})}>Approve for external MCP client only</button>}
+      <button className="textlink mx-auto mt-3" onClick={()=>run("discard")}>Discard review</button>
+    </>:<button className="solid wide" disabled={!!s.blocked} onClick={()=>run("request_confirmation")}>Review order <ArrowRight/></button>}
+    <small className="mt-3 text-center">Simulation only. No payment or delivery.</small></>)}
+   {modal==="Orders"&&<><p>Delivery times are simulated. You can cancel within two minutes of placing an order.</p>
+     {!s.orders.length&&<div className="empty"><ReceiptText/>No orders yet</div>}{s.orders.map(o=><div key={o.id} className="box">
+       <div className="row gap-2"><h3>{o.items[0].restaurant}</h3><strong className="text-emerald-800">{o.status}</strong></div>
+       <small>{o.id} · {o.address} · {o.city} · {money(o.total)} · {o.minutes} min</small>
+       {o.items.map(i=><p key={i.id}>{i.qty} × {i.name}</p>)}
+       {["Placed","Confirmed"].includes(o.status)&&<button className="textlink mt-3" onClick={()=>run("cancel_order",{order_id:o.id})}>Cancel order</button>}</div>)}</>}
+   {modal==="My account"&&<Connections s={s} chat={chat} logout={logout}/>}
+   {alert}
+ </Modal>:alert}
+ </>
+}
+createRoot(document.getElementById("root")).render(<App/>)

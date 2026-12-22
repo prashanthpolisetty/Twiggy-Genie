@@ -1,0 +1,88 @@
+# Twiggy Genie
+
+A restaurant-first ordering assistant for AccioJob India AI Open, Round 2. React and Tailwind run on the same origin as FastAPI. PostgreSQL stores accounts and commerce state. LangGraph calls registered tools from the official MCP SDK. Gemini can extract search constraints when configured. All orders simulate delivery and do not collect money.
+
+## Run on Windows
+
+1. Install Python 3.11, Node 22 and PostgreSQL 17. Open **Start Twiggy Genie.cmd** in the project root. The launcher installs dependencies and builds the UI on first use. It reuses a running server.
+2. Visit [Twiggy Genie](http://127.0.0.1:8000/). Use the exact hostname in PUBLIC_URL.
+3. Choose **Create account**, enter your name, an email address and a passphrase of at least 15 characters. Without SMTP, open **.local/mailbox.txt** in the project root and enter the latest code. It expires after 15 minutes. For local development, use a fictional address. The local inbox does not verify control of an email account.
+4. Select a city and a landmark. Set delivery coordinates for a better estimate. Until then, the app uses the city centre. Save your diet, listed allergies and optional budget.
+5. Search for dosa, expand a restaurant or tap **View menu**. Try “Spicy veg under ₹300, no peanuts”, “add the first one”, “make it two” and “checkout”. To remove chat-specific limits, reset the conversation. Profile restrictions remain.
+6. Review the exact cart and explicitly approve. The order appears under **My orders**. Cancellation is available for the first two minutes. No restaurant receives a purchase.
+
+To run without opening a browser, use PowerShell in this directory.
+
+```powershell
+.\.venv\Scripts\python.exe -B run.py
+```
+
+Close the server with Ctrl+C in its own terminal. The private PostgreSQL cluster stays up independently. To stop only this project's database after stopping the app, run `.\.venv\Scripts\python.exe local_db.py --stop`. The next launch starts it again. Never delete .local to resolve a startup problem. It holds the local database.
+
+## Install on another machine
+
+Use Python 3.11, Node 22 and PostgreSQL 17. For Windows the launcher looks for initdb on PATH, then PG_BIN, then PostgreSQL 17 under Program Files. It creates an independent loopback cluster at port 55439 under .local/ with a random password. For an existing server, use a dedicated empty database, set DATABASE_URL in a root .env and run the migrations with that database owner. The application does not import the ZIP.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Set-Location frontend
+npm.cmd ci
+npm.cmd run build
+Set-Location ..
+.\.venv\Scripts\python.exe -B run.py
+```
+
+On Linux use a configured PostgreSQL DATABASE_URL, a Python virtual environment and the equivalent npm commands. Run `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000` from the root. Startup runs Alembic migrations and imports the catalogue in data/ if absent. Check [health](http://127.0.0.1:8000/health) for 120 restaurants and 3,000 dishes.
+
+## Configuration
+
+Copy .env.example to .env if needed. Never commit .env, database data, inbox messages, tokens or provider credentials.
+
+- **Gemini** — set GEMINI_API_KEY and, if necessary, GEMINI_MODEL to a model available to your account. Restart the server. Chat text may be transmitted to Google. Avoid sending sensitive information. Without a key or on provider errors, the graph uses a limited English parser. Inspect the mode and tool names below replies. The fallback does not understand every phrase.
+- **Email** — set SMTP_HOST, SMTP_PORT, MAIL_FROM and optional SMTP_USER and SMTP_PASSWORD for a STARTTLS relay. No messages are sent externally by default. APP_ENV=production requires HTTPS PUBLIC_URL and SMTP configuration.
+- **Database** — DATABASE_URL uses a SQLAlchemy PostgreSQL connection URL. Use TLS with a managed database. Local credentials are specific to this machine.
+
+## API and external MCP
+
+See [OpenAPI](http://127.0.0.1:8000/docs) for request schemas. For browser API writes include the X-Twiggy header with value web, and the authenticated cookie after login. Use same-origin requests. The application rejects cross-origin writes. GET /api/v1/state is the browser's combined account view.
+
+1. Sign in and save a profile. Open **My account → Connect an MCP client**.
+2. Choose read, cart or order privileges. Create a one-hour token and keep it private. Configure a Streamable HTTP client with URL `http://127.0.0.1:8000/mcp` and header `Authorization: Bearer <token>`. This is scoped bearer authentication. Automatic OAuth discovery and interactive OAuth sign-in are not implemented.
+3. List the 17 tools. In Bengaluru with compatible preferences, call get_menu for R001 and add_to_cart for D0001. The latter costs ₹343. A ₹300 limit will block it.
+4. Call request_confirmation and open its review_url in the signed-in browser. For an order over ₹2,000 complete the first approval. Click **Approve for external MCP client only** for the final approval, then call place_order with the returned confirmation_id. The regular confirm button places the order immediately. Replay is rejected.
+5. Revoke tokens from **My account**. Signing out ends the browser session. A password reset revokes all sessions and tokens.
+
+## Reproduce checks
+
+For the complete local audit, build the UI, install the Playwright Chromium browser once, and run the following with the local PostgreSQL cluster available.
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run build
+npx.cmd playwright install chromium
+Set-Location ..
+.\.venv\Scripts\python.exe -B -m evals.audit
+```
+
+The runner starts its own temporary server, database schema and mailbox. It requires a local PostgreSQL role with schema creation rights. It disables Gemini and SMTP, runs pytest, all 40 dataset intents, live HTTP and MCP checks, and a Chromium user journey. It then closes the server and drops its own schema. Timings are generated locally in `evals/audit-results.json`. The 15 additional MCP scenarios are independent of the organizer's hidden tests.
+
+For an optional live model check, run `.\.venv\Scripts\python.exe -B -m evals.live_smoke`. It uses one synthetic Gemini prompt with the configured API key, consumes quota and simulates an approved order in an isolated schema. The report contains timings and actions only.
+
+Run `python -m evals.concurrent` to exercise six accounts in parallel against an isolated local server. To include four additional live Gemini searches, run `python -m evals.live_smoke --extended`. This may consume up to five requests. A fallback response fails the provider check even if the ordering behavior was correct. After HTTP errors the backend waits 30 seconds before retrying Gemini. Unknown or unsupported allergy restrictions pause ordering and revoke outstanding approvals. Clear chat limits only after confirming ingredients with the restaurant.
+
+For separate test commands, start the local server first and use an isolated local database. Tests create disposable users and use a test mail transport. Set TWIGGY_OFFLINE=1 to force the offline evaluation even when a model key is saved.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests -q
+.\.venv\Scripts\python.exe -m evals.run_evals
+```
+
+The evaluation uses authenticated FastAPI requests with separate temporary profiles, the LangGraph workflow, the in-process MCP registry and real PostgreSQL. It injects fixture sessions directly. Separate tests exercise registration and the network MCP transport. Expected labels stay outside chat. Results are generated in `evals/results.json`. See [architecture](ARCHITECTURE.md) for limitations. Running with a model key may consume API quota.
+
+## Deployment
+
+The Dockerfile builds the React bundle and runs FastAPI on port 8000. Configure an external PostgreSQL database, HTTPS reverse proxy, PUBLIC_URL, SMTP and optional Gemini credentials. Use the same origin for web and API traffic and forward the public Host header. Build with `docker build -t twiggy-genie .` and configure runtime secrets via the hosting platform. Do not mount the developer's database directory into the web container. The included GitHub Actions workflow builds the UI and runs the app and tests against PostgreSQL.
+
+Before public exposure, configure trusted proxies and distributed rate limits, monitor failures, restore a backup in staging, verify provider credentials and run the external client against the public URL. This workspace is a local challenge build. Docker, CI and cloud publishing require separate verification.
