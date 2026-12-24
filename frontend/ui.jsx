@@ -211,7 +211,9 @@ function App(){
         {m.picks&&byRestaurant(m.picks).map(g=><section className="chatVenue" key={g.id} data-restaurant={g.id}>
           <button className="menuLink" onClick={()=>openMenu(g.id)}>{g.name}<ChevronRight/></button>
           {g.dishes.map(d=><div className="pick" key={d.id} data-dish={d.id}>
-          <button className="text-left" onClick={()=>detail(d)}><strong>{m.picks.indexOf(d)+1}. {d.name}</strong><small>{money(d.price)} · {d.eta} min · {d.id}</small></button>{controls(d,m.search?.quantity)}</div>)}
+          <button className="text-left" onClick={()=>detail(d)}><strong>{m.picks.indexOf(d)+1}. {d.name}</strong><small>{money(d.price)} · {d.eta} min · {d.id}</small></button>
+          {m.search?.replace_id?<button className="add" disabled={busy||i!==chat.length-1||s.quote.version!==m.search.version}
+            onClick={()=>send("Replace "+m.search.replace_id+" with "+d.id)}>Replace</button>:controls(d,m.search?.quantity)}</div>)}
         </section>)}
       </div>)}
       {thinking&&<div className="genie" role="status"><div className="bubble">Checking your request…</div></div>}

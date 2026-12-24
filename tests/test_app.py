@@ -40,7 +40,8 @@ def profile(city="Bengaluru", diet="veg", budget=300, allergies=None):
 
 @pytest.fixture
 def clients(monkeypatch):
-    monkeypatch.setattr(agent, "_retry_after", 0.0)
+    monkeypatch.setattr(agent, "provider", agent.Gemini())
+    monkeypatch.setattr(agent, "BACKUP", "")
     monkeypatch.setattr(agent, "KEY", "")
     # Count attempts independently of other test runs, with the real limits.
     namespace = uuid4().hex
@@ -431,3 +432,86 @@ def test_model_latency_does_not_lock_cart(clients, monkeypatch):
             a.post(api + "/chat", json={"text": "checkout"}).json()["action"]
             == "review"
         )
+
+
+def chat_turn(client, message):
+    result = client.post(api + "/chat", json={"text": message})
+    result.raise_for_status()
+    return result.json()
+
+
+def test_agent_cheaper_swap(clients):
+    a, *_ = clients
+    assert a.put(api + "/profile", json=profile(budget=None)).is_success
+    assert add(a, "D0001").is_success and add(a, "D0003", 2).is_success
+    old = a.post(reviews).json()
+    reply = chat_turn(a, "Replace the second item with something cheaper")
+    assert reply["picks"] and all(
+        d["restaurant_id"] == "R001" and d["price"] < 343 for d in reply["picks"]
+    )
+    assert a.get(api + "/cart").json()["cart"] == {"D0001": 1, "D0003": 2}
+    chosen = reply["picks"][0]
+    assert chat_turn(a, "choose the first one")["action"] == "replaced"
+    updated = a.get(api + "/cart").json()
+    assert updated["cart"] == {"D0001": 1, chosen["id"]: 2}
+    assert updated["total"] == 343 + chosen["price"] * 2
+    assert (
+        a.post(reviews + "/" + old["id"] + "/approve", json={"step": 1}).status_code
+        == 409
+    )
+    assert chat_turn(a, "make it two")["action"] == "clarify"
+    assert chat_turn(a, "set the second item to three")["trace"] == ["update_cart_item"]
+
+
+def test_stale_replacement_and_history(clients):
+    a, b, *_ = clients
+    a.put(api + "/profile", json=profile(budget=None)).raise_for_status()
+    assert add(a, "D0001").is_success
+    pick = chat_turn(a, "swap it for something cheaper")["picks"][0]
+    assert add(a, "D0001").is_success
+    assert chat_turn(a, "Replace D0001 with " + pick["id"])["action"] == "blocked"
+    assert a.get(api + "/cart").json()["cart"] == {"D0001": 2}
+    cid = a.post(reviews).json()["id"]
+    assert chat_turn(a, "yes")["action"] == "review"
+    assert not a.get(api + "/orders").json()
+    assert a.post(reviews + "/" + cid + "/approve", json={"step": 1}).is_success
+    result = chat_turn(a, "my usual")
+    assert [i["id"] for i in result["picks"]] == ["D0001"]
+    assert not a.get(api + "/cart").json()["cart"]
+    assert chat_turn(b, "my usual")["action"] == "clarify"
+    a.put(api + "/profile", json=profile(budget=200)).raise_for_status()
+    assert chat_turn(a, "my usual")["action"] == "alternative"
+
+
+def test_hinglish_dialogue_and_sort(clients):
+    a, *_ = clients
+    a.put(api + "/profile", json=profile(budget=None)).raise_for_status()
+    reply = chat_turn(a, "मुझे दो मसाला डोसा 700 रुपये के अंदर मूंगफली नहीं")
+    assert reply["picks"] and all(
+        "Masala Dosa" in d["name"]
+        and 2 * d["price"] <= 700
+        and "peanut" not in d["allergens"]
+        for d in reply["picks"]
+    )
+    result = chat_turn(a, "cheapest")
+    assert result["picks"] and all("Masala Dosa" in d["name"] for d in result["picks"])
+    assert result["picks"][0]["price"] == 272
+    assert chat_turn(a, "pehla wala add kar do")["trace"] == ["add_to_cart"]
+    assert a.get(api + "/cart").json()["cart"] == {result["picks"][0]["id"]: 2}
+    assert chat_turn(a, "isko teen kar do")["action"] == "blocked"
+    assert chat_turn(a, "order karo")["action"] == "review"
+    assert chat_turn(a, "discard review")["action"] == "reply"
+    assert not a.get(api + "/state").json()["pending"]
+    assert not a.get(api + "/orders").json()
+
+
+def test_direct_commands_never_send_to_provider(clients, monkeypatch):
+    a, *_ = clients
+    monkeypatch.setattr(agent, "KEY", "mock")
+    with patch.object(
+        httpx.AsyncClient, "post", side_effect=AssertionError("unexpected remote call")
+    ):
+        assert chat_turn(a, "cart dikhao")["mode"] == "Local command"
+        assert chat_turn(a, "पहला वाला जोड़ दो")["action"] == "clarify"
+        assert chat_turn(a, "checkout")["action"] == "clarify"
+        assert chat_turn(a, "test@example.com")["mode"] == "Offline parser"

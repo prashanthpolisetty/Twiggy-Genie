@@ -227,6 +227,7 @@ class Shop:
         min_rating=0,
         min_spice=0,
         quantity=1,
+        sort_by: Literal["recommended", "price", "eta"] = "recommended",
     ):
         if not 1 <= quantity <= 99 or not set(exclude or []) <= set(ALLERGENS):
             raise Rule("Unsupported allergen or quantity.")
@@ -277,6 +278,8 @@ class Shop:
             matches = [
                 d for d in pool if match(d, ("restaurant", "restaurant_id", "cuisine"))
             ]
+        if sort_by in ("price", "eta"):
+            return sorted(matches, key=lambda d: (d[sort_by], -d["rating"], d["id"]))
         matches.sort(key=lambda d: (d["eta"] - 12 * d["rating"], d["price"], d["id"]))
         seen = set()
         first, other = [], []
@@ -321,6 +324,35 @@ class Shop:
             "lat": self.p["lat"],
             "lng": self.p["lng"],
             "limits": self.limits(),
+        }
+
+    def replace_cheaper(self, dish_id, replacement_id, quantity, version):
+        # The cart is already locked by Shop. Validate the final state before
+        # changing any line so a rejected swap leaves the old item intact.
+        if version != self.version or self.cart.get(dish_id) != quantity:
+            raise Rule("Your cart changed. Ask for fresh replacement options.")
+        if replacement_id in self.cart:
+            raise Rule("That dish is already in your cart.")
+        old = self.lines({dish_id: quantity}, lock=True)[0]
+        cart = self.cart.copy()
+        del cart[dish_id]
+        cart[replacement_id] = quantity
+        quote = self.quote(cart, lock=True)
+        new = next(d for d in quote["items"] if d["id"] == replacement_id)
+        if new["restaurant_id"] != old["restaurant_id"] or new["price"] >= old["price"]:
+            raise Rule("Choose a cheaper dish from the same restaurant.")
+        self.sql(
+            "update cart_items set dish_id=:new where owner=:uid and dish_id=:old",
+            new=replacement_id,
+            old=dish_id,
+        )
+        self.cart = cart
+        self.invalidate()
+        return {
+            "cart": cart,
+            "version": self.version,
+            "total": quote["total"],
+            "saved": quantity * (old["price"] - new["price"]),
         }
 
     def change(self, dish_id, quantity, add=False):

@@ -3,6 +3,7 @@
 import json
 from contextlib import contextmanager
 from contextvars import ContextVar
+from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -97,6 +98,7 @@ def search_dishes(
     min_rating: float = 0,
     min_spice: int = 0,
     quantity: int = 1,
+    sort_by: Literal["recommended", "price", "eta"] = "recommended",
 ) -> dict:
     """Find up to 25 eligible dishes. Optional filters only narrow account constraints."""
     with use() as s:
@@ -112,6 +114,7 @@ def search_dishes(
             min_rating,
             min_spice,
             quantity,
+            sort_by,
         )
         return {"items": items[:25], "count": len(items)}
 
@@ -142,9 +145,16 @@ def add_to_cart(dish_id: str, quantity: int = 1) -> dict:
 
 
 @mcp.tool()
-def update_cart_item(dish_id: str, quantity: int) -> dict:
-    """Change the item's quantity. Zero removes it. This invalidates pending reviews."""
+def update_cart_item(
+    dish_id: str,
+    quantity: int,
+    replacement_id: str | None = None,
+    version: int | None = None,
+) -> dict:
+    """Set quantity or remove with zero. For a cheaper same-restaurant swap, send the original quantity, replacement_id and current cart version. Edits revoke reviews."""
     with use("cart") as s:
+        if replacement_id is not None:
+            return s.replace_cheaper(dish_id, replacement_id, quantity, version)
         return s.change(dish_id, quantity)
 
 

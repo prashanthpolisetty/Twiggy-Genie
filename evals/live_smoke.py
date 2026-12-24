@@ -69,7 +69,7 @@ def main():
 
         result = turn("Find vegetarian masala dosa below 350 rupees")
         assert result["picks"]
-        provider_used = result["mode"] == "Gemini"
+        provider_used = result["mode"] in ("Gemini", "Gemini · " + agent.BACKUP)
         assert all(
             "Masala Dosa" in i["name"] and i["veg_type"] == "veg" and i["price"] < 350
             for i in result["picks"]
@@ -152,7 +152,10 @@ def main():
                 json.dumps(report, indent=2) + "\n", encoding="utf8"
             )
             print(report)
-            if not all(r["passed"] and r["mode"] == "Gemini" for r in report):
+            if not all(
+                r["passed"] and r["mode"] in ("Gemini", "Gemini · " + agent.BACKUP)
+                for r in report
+            ):
                 raise SystemExit(1)
         if not provider_used:
             raise SystemExit(
