@@ -119,9 +119,9 @@ Session = Depends(shop)
 
 
 @app.get("/api/v1/state")
-def state(s=Session):
+def state(s=Session, menu_key: str | None = None) -> dict:
     return {
-        **s.state(),
+        **s.state(menu_key),
         "account": {"name": s.user["name"], "email": s.user["email"]},
         "cities": list(CITIES),
         "centres": CITIES,
@@ -229,6 +229,7 @@ class Order(Data):
 
 
 class Message(Data):
+    plan_id: str | None = Field(None, pattern=r"^[a-f0-9]{20}$")
     text: str = Field(min_length=1, max_length=500, pattern=r"\S")
 
 
@@ -309,7 +310,7 @@ def chat(data: Message, request: Request):
         def open_shop():
             return transaction.enter_context(contextmanager(shop)(request))
 
-        return agent.chat(open_shop, data.text)
+        return agent.chat(open_shop, data.text, data.plan_id)
 
 
 @app.delete("/api/v1/chat")

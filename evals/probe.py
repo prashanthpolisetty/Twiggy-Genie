@@ -37,8 +37,13 @@ def probe(url, inbox):
             start = time.perf_counter()
             r = c.request(method, path, json=data)
             name = method + " " + re.sub(r"[\da-f-]{36}", ":id", path.split("?")[0])
-            if status == 200:
-                samples[name].append((time.perf_counter() - start) * 1000)
+            if path.startswith("state?menu_key="):
+                name += " (unchanged menu)"
+            duration = (time.perf_counter() - start) * 1000
+            if status == 200 and not (
+                name == "GET state" and r.json().get("onboarding")
+            ):
+                samples[name].append(duration)
                 sizes[name] = len(r.content)
                 transferred[name] = r.num_bytes_downloaded
             assert r.status_code == status, (name, r.status_code, status)
@@ -66,7 +71,10 @@ def probe(url, inbox):
             assert get("dishes/search?query=dosa")
             assert get("dishes/D0001/eta")["minutes"] == 35
             assert get("cart")["total"] == 0
-            assert get("state")["menu"]
+            full = get("state")
+            assert full["menu"]
+            refreshed = get("state?menu_key=" + full["menu_key"])
+            assert "menu" not in refreshed and refreshed["quote"] == full["quote"]
         for text in (
             "find me rasmalai",
             "non-veg only",
@@ -264,6 +272,26 @@ def probe(url, inbox):
                 assert (await tool("estimate_eta", dish_id="D0001"))[
                     "eta_minutes"
                 ] == 35
+                meal = await tool(
+                    "plan_meal",
+                    request={
+                        "guests": 3,
+                        "budget": 600,
+                        "diet": "veg",
+                        "exclude": ["peanut"],
+                    },
+                )
+                choice = meal["plans"][0]
+                args = {"request": meal["request"], "plan_id": choice["id"]}
+                added = await tool("add_meal_to_cart", **args)
+                assert (
+                    sum(added["cart"].values()) == 3
+                    and added["total"] == choice["total"] <= 600
+                )
+                await tool("add_meal_to_cart", True, **args)
+                await tool("clear_cart")
+                await tool("add_meal_to_cart", True, **args)
+                assert not (await tool("get_cart"))["cart"]
                 await tool("add_to_cart", True, dish_id="D0301")
                 await tool("add_to_cart", dish_id="D0001")
                 await tool("update_cart_item", dish_id="D0001", quantity=2)
@@ -284,7 +312,7 @@ def probe(url, inbox):
                 ] == "Cancelled"
                 check(
                     "all advertised MCP tools",
-                    called == advertised and len(called) == 17,
+                    called == advertised and len(called) == 19,
                 )
                 await challenge(tool, call, post, check, profile)
 

@@ -1,5 +1,6 @@
 """Single transaction boundary shared by browser, REST, agent and MCP."""
 
+import hashlib
 import json
 import math
 import re
@@ -486,7 +487,22 @@ class Shop:
         self.sql("update orders set cancelled=true where owner=:uid and id=:id", id=oid)
         return {"status": "Cancelled"}
 
-    def state(self):
+    def menu_key(self):
+        # PostgreSQL row versions change on updates, including a restaurant closing.
+        # IDs also capture additions and removals. The key is only a refresh hint.
+        revision = self.sql(
+            """
+            select md5(string_agg(concat(d.id, '/', d.xmin, '/', r.id, '/', r.xmin),
+                                    ',' order by d.id))
+            from dishes d join restaurants r on r.id=d.restaurant_id
+            where r.city=:city
+        """,
+            city=self.p["city"],
+        ).scalar_one()
+        context = [str(self.uid), str(self.p["address_id"]), self.limits(), revision]
+        return hashlib.sha256(json.dumps(context, sort_keys=True).encode()).hexdigest()
+
+    def state(self, menu_key=None):
         if not self.p["address_id"]:
             return {"onboarding": True}
         try:
@@ -501,13 +517,15 @@ class Shop:
                 },
                 str(exc),
             )
+        current = self.menu_key()
         return {
             **self.p,
             "quote": q,
             "items": q["items"],
             "blocked": error,
             "limits": self.limits(),
-            "menu": self.search(),
+            "menu_key": current,
+            **({"menu": self.search()} if menu_key != current else {}),
             "orders": self.orders(),
             "pending": self.pending(),
             "messages": self.convo["messages"],

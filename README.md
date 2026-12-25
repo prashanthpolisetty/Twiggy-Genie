@@ -2,6 +2,14 @@
 
 A restaurant-first ordering assistant for AccioJob India AI Open, Round 2. React and Tailwind run on the same origin as FastAPI. PostgreSQL stores accounts and commerce state. LangGraph calls registered tools from the official MCP SDK. Gemini can extract search constraints when configured. All orders simulate delivery and do not collect money.
 
+## Try a group order
+
+Start in Bengaluru with an empty cart and reset the chat. Try **“Veg dinner for 3 within ₹600”**. Compare dishes, totals and arrival estimates across the options. Say **“make it four”** and then **“fastest”**. Select a meal to add all its portions together. Ask for **“checkout”** to review the exact cart. Only the signed-in customer can approve.
+
+The planner supports 2–10 people with shared dietary limits. It assumes one portion each. Prices come from the menu and the budget covers the whole group. “Under ₹600” sets a strict ₹599 maximum for whole-rupee prices. “Within ₹600” allows exactly ₹600. Allergen checks use listed menu tags only.
+
+MCP clients can call `plan_meal` with `{"request":{"guests":3,"budget":600,"diet":"veg"}}`. Pass the returned `request` and the chosen option’s `id` as `plan_id` to `add_meal_to_cart`. Continue through the standard confirmation flow below.
+
 ## Run on Windows
 
 1. Install Python 3.11, Node 22 and PostgreSQL 17. Open **Start Twiggy Genie.cmd** in the project root. The launcher installs dependencies and builds the UI on first use. It reuses a running server.
@@ -49,7 +57,7 @@ See [OpenAPI](http://127.0.0.1:8000/docs) for request schemas. For browser API w
 
 1. Sign in and save a profile. Open **My account → Connect an MCP client**.
 2. Choose read, cart or order privileges. Create a one-hour token and keep it private. Configure a Streamable HTTP client with URL `http://127.0.0.1:8000/mcp` and header `Authorization: Bearer <token>`. This is scoped bearer authentication. Automatic OAuth discovery and interactive OAuth sign-in are not implemented.
-3. List the 17 tools. In Bengaluru with compatible preferences, call get_menu for R001 and add_to_cart for D0001. The latter costs ₹343. A ₹300 limit will block it.
+3. List the 19 tools. In Bengaluru with compatible preferences, call get_menu for R001 and add_to_cart for D0001. The latter costs ₹343. A ₹300 limit will block it.
 4. Call request_confirmation and open its review_url in the signed-in browser. For an order over ₹2,000 complete the first approval. Click **Approve for external MCP client only** for the final approval, then call place_order with the returned confirmation_id. The regular confirm button places the order immediately. Replay is rejected.
 5. Revoke tokens from **My account**. Signing out ends the browser session. A password reset revokes all sessions and tokens.
 

@@ -10,7 +10,7 @@ const diets={any:"All food",veg:"Vegetarian",jain:"Jain",egg:"Eggetarian",nonveg
 const names=a=>a.map(x=>x.replace("_"," ")).join(", ")
 const initial={q:"",sort:"recommended",spicy:false,cuisine:"",rid:"",limit:4}
 // One city in this dataset contains at most 20 restaurants × 25 dishes.
-// Fetch the eligible city menu once per update, then paginate whole restaurants.
+// Reuse the eligible city menu until its revision changes, then paginate whole restaurants.
 
 function byRestaurant(dishes,sort="recommended"){
  const groups=new Map()
@@ -37,7 +37,7 @@ function results(menu,f){
 }
 const welcome={text:"Hi, I’m Genie! Tell me what you’re craving, your budget, or any allergies. I’ll help you find a meal."}
 const brand=<div className="flex items-center gap-2"><Logo/><strong className="brand">Twiggy<span> Genie</span></strong></div>
-const samples=["Spicy veg under ₹300, no peanuts","Jain lunch without gluten","Dosa in 30 minutes"]
+const samples=["Veg dinner for 3 within ₹600","Spicy veg under ₹300, no peanuts","Jain lunch without gluten","Dosa in 30 minutes"]
 
 function Logo({small=false}){
  return <svg aria-hidden="true" width={small?35:42} viewBox="0 0 50 50">
@@ -56,10 +56,38 @@ function Modal({title,close,children}){
  </dialog>
 }
 
+function MealPlans({plans,active,busy,send,openMenu}){
+ const [index,select]=useState(0)
+ const plan=plans[index]||plans[0]
+ const guests=plan.items.reduce((total,item)=>total+item.qty,0)
+ return <section className="meal" aria-label="Group meal options">
+   <div className="mealTabs" role="group" aria-label="Compare plans">
+     {plans.map((p,k)=><button key={p.id} aria-pressed={k===index} onClick={()=>select(k)}>{p.labels[0]}<span>{money(p.total)} · {p.minutes}m</span></button>)}
+   </div>
+   <div className="mealBody" data-restaurant={plan.restaurant_id}>
+    <button className="menuLink" onClick={()=>openMenu(plan.restaurant_id)}>{plan.restaurant}<ChevronRight/></button>
+    <small>{guests} portions · {plan.minutes} min{plan.labels.slice(1).map(label=>" · "+label)}</small>
+    <div className="mealLines">
+     {plan.items.map(d=><div className="mealLine" key={d.id} data-dish={d.id}>
+      <span>{d.qty}×</span><div>{d.name}<small>{({veg:"Veg",nonveg:"Non-veg",egg:"Egg"})[d.veg_type]||d.veg_type} · {money(d.price)} each</small>{d.allergens.length>0&&<small>Contains {names(d.allergens)}</small>}</div>
+      <strong>{money(d.qty*d.price)}</strong>
+     </div>)}
+    </div>
+    <div className="row"><strong>Total</strong><strong>{money(plan.total)}</strong></div>
+    {plan.remaining!=null&&<div className="mealBudget">
+      <progress max={plan.total+plan.remaining} value={plan.total} aria-label="Budget used"/>
+      <span>{money(plan.remaining)} left of {money(plan.total+plan.remaining)}</span>
+    </div>}
+    {active?<button className="solid wide" disabled={busy} onClick={()=>send("Add plan "+(index+1),plan.id)}><ShoppingBag/>Add plan {index+1} · {money(plan.total)}</button>:<small>Previous suggestion</small>}
+   </div>
+ </section>
+}
+
 function App(){
  const [s,S]=useState(),[filters,F]=useState(initial),[modal,M]=useState("")
  const [chat,H]=useState([welcome]),[prompt,T]=useState(""),[mobile,B]=useState(false),[toast,N]=useState(""),[failure,E]=useState("")
  const [focus,D]=useState(null),[busy,U]=useState(false),[thinking,setThinking]=useState(false)
+ const cachedMenu=useRef()
  const messages=useRef(),previous=useRef(initial),timeout=useRef(),queue=useRef(Promise.resolve())
  const groups=useMemo(()=>results(s?.menu||[],filters),[s?.menu,filters])
  const [expanded,expand]=useState({})
@@ -78,12 +106,15 @@ function App(){
         cancel_order:["orders/"+order_id+"/cancel","POST"]
        }[action]
        const data=route?await api(...route):{}
-       const state=await api("state")
+       const cached=cachedMenu.current
+       const state=await api(cached?"state?menu_key="+cached.key:"state")
+       if(cached&&state.menu_key===cached.key&&!state.menu)state.menu=cached.items
+       cachedMenu.current=state.menu_key?{key:state.menu_key,items:state.menu}:null
        S(state)
        if(action==="chat"||action==="reset_search")H([welcome,...state.messages])
        return {...state,...data}
       }catch(e){
-       if(e.status===401)S(null)
+       if(e.status===401){cachedMenu.current=null;S(null)}
        else {notify(e.message);E(e.message);if(action!=="state")api("state").then(S).catch(()=>{})}
        return {error:e.message}
       }
@@ -104,7 +135,7 @@ function App(){
    if(r.messages)H([welcome,...r.messages])
    if(r.pending&&new URLSearchParams(location.search).has("review"))M("Cart")
  })},[])
- useEffect(()=>{const i=setInterval(()=>{if(modal==="Orders"||modal==="Cart"||modal==="My account")run()},4000);return ()=>clearInterval(i)},[modal])
+ useEffect(()=>{const i=setInterval(()=>{if(!document.hidden&&!busy&&["Orders","Cart","My account"].includes(modal))run()},4000);return ()=>clearInterval(i)},[modal,busy])
  useEffect(()=>{if(messages.current)messages.current.scrollTop=messages.current.scrollHeight},[chat,mobile])
  if(s===null)return <Account brand={brand}/>
  if(!s)return <div className="p-10">{failure||"Opening the kitchen…"}</div>
@@ -114,10 +145,10 @@ function App(){
  async function saved(){const r=await run();if(r.error)return;H([welcome,...(r.messages||[])]);filter(initial);expand({});close();notify("Delivery preferences saved.")}
  if(s.onboarding)return <main className="setup"><div className="mb-5">{brand}</div><section className="pad login"><h2>Welcome, {s.account.name}</h2><p>Where would you like to order?</p><Preferences s={s} onSaved={saved} logout={logout}/></section></main>
  const count=s.items.reduce((a,x)=>a+x.qty,0),pending=s.pending,limit=s.limits
- async function send(t){
+ async function send(t,plan_id){
    if(!t.trim()||busy)return
    T("");setThinking(true);H(h=>[...h,{user:true,text:t}])
-   const r=await run("chat",{text:t})
+   const r=await run("chat",{text:t,plan_id})
    setThinking(false)
    if(r.error)H(h=>[...h,{text:r.error}])
    if(r.action==="review")M("Cart")
@@ -126,7 +157,7 @@ function App(){
    const r=await run("add_to_cart",{dish_id:d.id,quantity})
    if(!r.error){if(modal==="Dish details")close();if(modal!=="Cart")notify(d.name+" added to cart")}
  }
- function resetChat(){H([welcome]);run("reset_search");T("")}
+ function resetChat(){run("reset_search");T("")}
  const controls=(d,quantity=1)=>{
    const n=s.items.find(i=>i.id===d.id)?.qty||0
    return n?<div className="counter"><button aria-label={"Decrease "+d.name} onClick={()=>run("update_cart_item",{dish_id:d.id,quantity:n-1})}><Minus/></button>{n}
@@ -208,6 +239,8 @@ function App(){
     <div className="messages" ref={messages} aria-live="polite">
       {chat.map((m,i)=><div className={m.user?"user":"genie"} key={i}>
         <div className="bubble">{m.text}</div>{m.mode&&<small>{m.mode} {m.trace?.length?"· "+m.trace.join(" → "):""}</small>}
+        {!!m.plans?.length&&<MealPlans key={m.plans[0].id} plans={m.plans} send={send} openMenu={openMenu} busy={busy}
+          active={i===chat.length-1&&!count&&s.quote.version===m.plans[0].version}/>}
         {m.picks&&byRestaurant(m.picks).map(g=><section className="chatVenue" key={g.id} data-restaurant={g.id}>
           <button className="menuLink" onClick={()=>openMenu(g.id)}>{g.name}<ChevronRight/></button>
           {g.dishes.map(d=><div className="pick" key={d.id} data-dish={d.id}>
@@ -217,7 +250,7 @@ function App(){
         </section>)}
       </div>)}
       {thinking&&<div className="genie" role="status"><div className="bubble">Checking your request…</div></div>}
-      {chat.length===1&&<><div className="try">TRY ASKING</div>{samples.map(x=><button className="suggest" key={x} onClick={()=>send(x)}>{x}<ArrowUp/></button>)}</>}
+      {chat.length===1&&<><div className="try">TRY ASKING</div>{samples.map(x=><button className="suggest" disabled={busy} key={x} onClick={()=>send(x)}>{x}<ArrowUp/></button>)}</>}
     </div>
     <div className="chatFoot">
       {count>0&&<button className="solid wide mb-3" onClick={()=>M("Cart")}><ShoppingBag/>{count} in cart · {money(s.quote.total)}<ArrowRight/></button>}

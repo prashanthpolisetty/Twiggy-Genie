@@ -183,7 +183,7 @@ def test_live_mcp(clients):
             ClientSession(read, write) as c,
         ):
             await c.initialize()
-            assert len((await c.list_tools()).tools) >= 17
+            assert len((await c.list_tools()).tools) >= 19
             menu = await c.call_tool("get_menu", {"restaurant_id": "R001"})
             assert not menu.isError and "description" not in str(menu.content)
             result = await c.call_tool("add_to_cart", {"dish_id": "D1511"})
@@ -294,9 +294,9 @@ def test_model_adapter_and_fallback(clients, monkeypatch):
     with patch.object(
         httpx.AsyncClient, "post", side_effect=httpx.ReadTimeout("offline")
     ) as provider:
-        r = a.post(api + "/chat", json={"text": "dosa"}).json()
+        r = a.post(api + "/chat", json={"text": "I feel like dosa today"}).json()
         assert "unavailable" in r["mode"] and r["picks"]
-        again = a.post(api + "/chat", json={"text": "dosa"}).json()
+        again = a.post(api + "/chat", json={"text": "I feel like dosa today"}).json()
         assert "retry paused" in again["mode"] and again["picks"]
         assert provider.call_count == 1
 
@@ -515,3 +515,114 @@ def test_direct_commands_never_send_to_provider(clients, monkeypatch):
         assert chat_turn(a, "पहला वाला जोड़ दो")["action"] == "clarify"
         assert chat_turn(a, "checkout")["action"] == "clarify"
         assert chat_turn(a, "test@example.com")["mode"] == "Offline parser"
+
+
+def test_meal_plan_flow(clients, monkeypatch):
+    a, b, *_ = clients
+    a.put(
+        api + "/profile", json=profile(budget=700, allergies=["soy"])
+    ).raise_for_status()
+    monkeypatch.setattr(agent, "KEY", "mock")
+    with patch.object(
+        httpx.AsyncClient, "post", side_effect=AssertionError("unexpected remote call")
+    ):
+        preview = chat_turn(a, "Veg dinner for 3 under ₹600 in 60 minutes no peanuts")
+        assert preview["mode"] == "Local command" and preview["trace"] == ["plan_meal"]
+        assert preview["plans"] and not preview["picks"]
+        for p in preview["plans"]:
+            assert p["total"] == sum(d["qty"] * d["price"] for d in p["items"]) < 600
+            assert p["total"] + p["remaining"] == 599
+            assert sum(d["qty"] for d in p["items"]) == 3
+            assert p["minutes"] == max(d["eta"] for d in p["items"]) <= 60
+            for item in p["items"]:
+                assert item["open"] and item["restaurant_id"] == p["restaurant_id"]
+                assert item["veg_type"] == "veg" and not {"soy", "peanut"}.intersection(
+                    item["allergens"]
+                )
+        assert not a.get(api + "/cart").json()["cart"]
+        assert chat_turn(b, "Add plan 1")["action"] == "blocked"
+        resized = chat_turn(a, "make it four")
+        assert sum(d["qty"] for d in resized["plans"][0]["items"]) == 4
+        chosen = chat_turn(a, "fastest")["plans"][0]
+        assert "Fastest" in chosen["labels"]
+        assert chat_turn(a, "add the first one")["action"] == "meal_added"
+        q = a.get(api + "/cart").json()
+        assert q["cart"] == {d["id"]: d["qty"] for d in chosen["items"]}
+        assert q["total"] == chosen["total"]
+        assert chat_turn(a, "Add plan 1")["action"] == "blocked"
+        assert not a.get(api + "/state").json()["pending"]
+        assert chat_turn(a, "checkout")["action"] == "review"
+        assert not a.get(api + "/orders").json()
+
+
+def test_meal_selection_is_bound_to_latest_preview(clients):
+    a, *_ = clients
+    a.put(api + "/profile", json=profile(budget=900)).raise_for_status()
+    assert chat_turn(a, "plan a meal")["action"] == "clarify"
+    original = chat_turn(a, "three")["plans"][0]
+    assert chat_turn(a, "meal for 4")["plans"]
+    wrong = a.post(
+        api + "/chat", json={"text": "Add plan 1", "plan_id": original["id"]}
+    ).json()
+    assert wrong["action"] == "blocked" and not a.get(api + "/cart").json()["cart"]
+    assert chat_turn(a, "meal for 3")["plans"]
+    assert add(a, "D1511").is_success
+    assert chat_turn(a, "add plan 1")["action"] == "blocked"
+    assert a.get(api + "/cart").json()["cart"] == {"D1511": 1}
+    chat_turn(a, "clear cart")
+    assert chat_turn(a, "dinner for 11")["action"] == "clarify"
+    assert chat_turn(a, "dinner for 3 under ₹5")["action"] == "alternative"
+    assert chat_turn(a, "meal for 2 without sesame")["action"] == "refuse"
+
+
+def test_menu_refresh_keys(clients):
+    a, b, *_ = clients
+    state = api + "/state"
+    full = a.get(state).json()
+    keyed = state + "?menu_key=" + full["menu_key"]
+    assert full["menu"] and b.get(keyed).json()["menu"]
+    assert add(a, "D1511").is_success
+    partial = a.get(keyed).json()
+    assert "menu" not in partial and partial["quote"]["total"] == 114
+    chat_turn(a, "veg under ₹200")
+    changed = a.get(keyed).json()
+    assert changed["menu_key"] != full["menu_key"] and changed["menu"]
+    assert all(d["price"] < 200 for d in changed["menu"])
+    a.put(api + "/profile", json=profile()).raise_for_status()
+    assert a.get(keyed).json()["menu"]
+
+
+def test_gemini_group_intent_and_price_changes(clients, monkeypatch):
+    a, *_ = clients
+    a.put(api + "/profile", json=profile(budget=650)).raise_for_status()
+    monkeypatch.setattr(agent, "KEY", "mock")
+    with patch.object(
+        agent.provider,
+        "extract",
+        return_value=(agent.Intent(guests=3, budget=600), "Gemini"),
+    ):
+        response = chat_turn(a, "Please feed me and my two roommates")
+    assert response["mode"] == "Gemini" and response["action"] == "plan"
+    assert response["plans"][0]["total"] <= 600
+    assert sum(d["qty"] for d in response["plans"][0]["items"]) == 3
+    # Exercise menu changes inside a rolled-back transaction only.
+    from backend.commerce import Rule, Shop
+    from backend.meals import MealRequest, add_plan, plan
+
+    with engine.connect() as db:
+        owner = db.exec_driver_sql(
+            "select id from users where email=%s", (clients[2][0],)
+        ).scalar_one()
+        shop = Shop(db, {"id": owner})
+        request = MealRequest(guests=3)
+        choice = plan(shop, request)["plans"][0]
+        before = shop.menu_key()
+        shop.sql(
+            "update dishes set price=price+1 where id=:dish",
+            dish=choice["items"][0]["id"],
+        )
+        assert before != shop.menu_key()
+        with pytest.raises(Rule, match="changed"):
+            add_plan(shop, request, choice["id"])
+        assert not shop.cart
+        db.rollback()

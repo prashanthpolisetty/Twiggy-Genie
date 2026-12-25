@@ -15,9 +15,13 @@ from .constraints import DISHES, VENUE, exclusions, price_limit
 from .gemini import Gemini, Intent
 from .language import (
     EDIT,
+    MEAL_COUNT,
     NUMS,
     ORDINAL,
+    PEOPLE,
+    PICK_PLAN,
     REPLACE_SELECTION,
+    RESIZE,
     SET_LINE,
     SWAP,
     direct,
@@ -40,6 +44,8 @@ class Turn(TypedDict, total=False):
     mode: str
     answer: str
     picks: list
+    plans: list
+    plan_id: str | None
     search: dict
     action: str
     trace: list
@@ -49,7 +55,17 @@ async def understand(state):
     text = state["message"]
     intent = Intent()
     mode = "Offline parser"
-    if direct(normalize(text)):
+    normalized = normalize(text)
+    if (
+        direct(normalized)
+        or normalized in DISHES
+        or re.fullmatch(
+            r"(?:(?:spicy|veg|vegetarian|jain) )*(?:veg|jain|lunch|dinner|dosa|biryani|thali|rice|paneer)"
+            r"(?: (?:under|within|below) ₹?\s*\d+)?(?: (?:in|within) \d+ min(?:utes)?)?"
+            r"(?: (?:no|without) (?:peanuts?|gluten|soy|dairy|eggs?))?",
+            normalized,
+        )
+    ):
         mode = "Local command"
     elif KEY and not re.search(
         r"@|https?://|(?:\d[ -]?){8,}|(?:password|api key|bearer|otp)\b",
@@ -62,6 +78,7 @@ async def understand(state):
         "intent": intent,
         "trace": [],
         "picks": [],
+        "plans": [],
         "shop": state["open_shop"](),
     }
 
@@ -71,6 +88,9 @@ async def decide(state):
     intent = state["intent"]
     t = normalize(state["message"])
     trace = []
+    last = s.convo["messages"][-1] if s.convo["messages"] else {}
+    prior_meal = last.get("search", {}).get("meal")
+    resize = RESIZE.fullmatch(t) if prior_meal else None
     previous = (
         next(
             (
@@ -134,6 +154,36 @@ async def decide(state):
             return reply(
                 "Review your cart and delivery details. Only you can approve the order.",
                 action="review",
+            )
+        selection = PICK_PLAN.fullmatch(t)
+        if selection or (
+            last.get("plans")
+            and re.fullmatch(
+                r"(?:add|choose|select) (?:the )?(?:first|second|third)(?: one| plan| option)?",
+                t,
+            )
+        ):
+            offered = last.get("plans", [])
+            pos = (
+                int(selection[1]) - 1
+                if selection
+                else ORDINAL[re.search(r"first|second|third", t)[0]]
+            )
+            if (
+                not prior_meal
+                or not 0 <= pos < len(offered)
+                or (state.get("plan_id") and state["plan_id"] != offered[pos]["id"])
+            ):
+                return reply(
+                    "That plan is no longer active. Ask for new meal options.",
+                    action="blocked",
+                )
+            added = await tool(
+                "add_meal_to_cart", request=prior_meal, plan_id=offered[pos]["id"]
+            )
+            return reply(
+                f"Added {sum(added['cart'].values())} portions from {offered[pos]['restaurant']} for ₹{added['total']}. Review the cart when you’re ready.",
+                action="meal_added",
             )
         if t in ("clear cart", "empty cart"):
             await tool("clear_cart")
@@ -239,7 +289,7 @@ async def decide(state):
                     action="blocked",
                 )
             t = "choose " + chosen[2]
-        edit = SET_LINE.fullmatch(t)
+        edit = None if resize else SET_LINE.fullmatch(t)
         if edit:
             key = cart_line(edit[1])
             if not key:
@@ -247,7 +297,7 @@ async def decide(state):
             qty = number(edit[2])
             await tool("update_cart_item", dish_id=key, quantity=qty)
             return reply(f"Updated {key} to {qty}." if qty else "Item removed.")
-        m = EDIT.fullmatch(t)
+        m = None if resize else EDIT.fullmatch(t)
         if m:
             verb, arg = m.groups()
             if verb == "remove":
@@ -408,6 +458,70 @@ async def decide(state):
             sort_by = "price"
         elif re.search(r"\b(fastest|quickest|soonest)\b", t):
             sort_by = "eta"
+        group = MEAL_COUNT.search(t) or PEOPLE.search(t) or resize
+        guests = number(group[1]) if group else intent.guests
+        refine = prior_meal and (
+            resize
+            or sort_by != "recommended"
+            or (
+                not (dish or restaurant or cuisine)
+                and (
+                    ceiling is not None
+                    or eta is not None
+                    or labels
+                    or spicy
+                    or re.search(r"\b(veg|vegetarian|jain)\b", t)
+                )
+            )
+        )
+        if guests == 1 and not prior_meal:
+            guests = None
+            count = 1
+        if guests is None and refine:
+            guests = prior_meal.get("guests")
+        ask_group = re.fullmatch(
+            r"(?:plan (?:a )?)?(?:group meal|meal for (?:my |a )?group|family dinner|plan a meal)(?: .*?)?",
+            t,
+        )
+        if guests is not None or ask_group or (refine and not prior_meal.get("guests")):
+            if s.cart:
+                return reply(
+                    "Your cart has items. Finish or clear it before planning a group meal. I kept your cart.",
+                    action="blocked",
+                )
+            base = prior_meal if refine else {}
+            request = {
+                "query": dish or base.get("query", ""),
+                "cuisine": cuisine or base.get("cuisine", ""),
+                "restaurant_id": restaurant or base.get("restaurant_id", ""),
+                "spicy": spicy or base.get("spicy", False),
+                "sort_by": sort_by
+                if sort_by != "recommended"
+                else base.get("sort_by", "recommended"),
+            }
+            if guests is None or not 2 <= guests <= 10:
+                return {
+                    **reply(
+                        "How many people? I can plan one portion each for 2 to 10 people.",
+                        action="clarify",
+                    ),
+                    "search": {"meal": request},
+                }
+            result = await tool("plan_meal", request={**request, "guests": guests})
+            plans = result["plans"]
+            if plans:
+                msg = f"One portion each for {guests}. " + (
+                    "Compare the plans or change the group size."
+                    if len(plans) > 1
+                    else "One plan fits your limits."
+                )
+            else:
+                msg = f"No meal for {guests} fits all your limits in {s.p['city']}. I kept your restrictions. Try a smaller group or another cuisine."
+            return {
+                **reply(msg, action="plan" if plans else "alternative"),
+                "plans": plans,
+                "search": {"meal": result["request"]},
+            }
         if (
             sort_by != "recommended"
             and not previous
@@ -527,6 +641,7 @@ def remember(state):
         {
             "text": state["answer"],
             "picks": state["picks"],
+            "plans": state["plans"],
             "trace": state["trace"],
             "mode": state["mode"],
             "search": state.get("search", {}),
@@ -554,6 +669,12 @@ graph.add_edge("remember", END)
 assistant = graph.compile()
 
 
-def chat(open_shop, message):
-    state = asyncio.run(assistant.ainvoke({"open_shop": open_shop, "message": message}))
-    return {k: state[k] for k in ("answer", "action", "mode", "picks", "trace")}
+def chat(open_shop, message, plan_id=None):
+    state = asyncio.run(
+        assistant.ainvoke(
+            {"open_shop": open_shop, "message": message, "plan_id": plan_id}
+        )
+    )
+    return {
+        k: state[k] for k in ("answer", "action", "mode", "picks", "plans", "trace")
+    }

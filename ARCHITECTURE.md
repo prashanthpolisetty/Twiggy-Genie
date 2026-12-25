@@ -29,6 +29,12 @@ Chat checks the session and rate limit before extraction. The server releases th
 - The database stores the last 40 conversation messages and selection IDs for follow-up edits. The app has one conversation per user. Chat limits only narrow saved preferences. Resetting chat removes those temporary limits.
 - The API exposes one hour of read, cart or order authority via revocable opaque MCP tokens. The browser uses an opaque HttpOnly, SameSite cookie with Secure on HTTPS. Credential digests are stored in PostgreSQL. Sessions expire on 30 minutes of inactivity or after 12 hours. Passwords use Argon2id. Login, account recovery and chat calls are rate limited.
 
+## Group ordering
+
+Gemini can extract a guest count for conversational requests. Common dish names, simple meal requests and cart commands run locally. The planner scans eligible menu items by restaurant and compares single dishes and balanced pairs. For odd group sizes the cheaper dish gets one extra portion. Variety ranks two distinct dishes by average rating. Cheapest and fastest rank by total and maximum ETA respectively. Identical options share labels. With 25 dishes per restaurant the search checks at most 325 combinations per restaurant. Guests share one set of restrictions.
+
+The preview ID fingerprints the account, cart version, parsed request and selected items. It grants no permissions. Adding a plan requires cart access, an empty cart and a matching preview after recomputation. The service rechecks the entire quote under shared menu locks before inserting any lines in the account transaction. A changed price, closed restaurant or stale cart requires a new preview.
+
 ## Why confirmation lives in code
 
 A single transaction locks the current account's cart before mutation. Review uses current database prices, quantity, address, ETA and restrictions. Edits invalidate previous reviews. The website accepts only the next approval step on a current five-minute review. Exactly ₹2,000 needs one approval. A larger total needs two. No MCP tool can approve.
@@ -41,7 +47,7 @@ At placement the service takes shared locks on the referenced prices and restaur
 - The payable total is the sum of item prices times quantities. No fees or taxes are invented. Delivery ETA is the longest preparation time plus the ceiling of Haversine distance in km times three minutes, assuming 20 km/h. Address labels do not trigger geocoding.
 - Vegetarian excludes egg. Jain requires vegetarian and the Jain label. Eggetarian includes vegetarian and egg. Non-vegetarian profiles allow all categories. Allergies are independent. Empty allergen arrays only mean nothing was listed.
 - The service simulates order status using elapsed time. No payments, courier matching or merchant dispatch are connected.
-- PostgreSQL handles the current catalogue. Redis, embeddings and a separate search cluster are deferred until measurements justify them. The small city-wide catalogue is currently sent with the account view. Larger menus would need server-side restaurant pagination.
+- PostgreSQL handles the current catalogue. Redis, embeddings and a separate search cluster are deferred until measurements justify them. The first account view includes the eligible menu. The browser keeps it in memory and supplies a menu key on refresh. The server recomputes the key from the owner, address, active limits and ordered PostgreSQL row versions for that city. An unchanged key skips menu filtering and transfer. Cart, approval and order information are refreshed independently. Larger menus would need server-side restaurant pagination.
 
 ## Evidence and limitations
 

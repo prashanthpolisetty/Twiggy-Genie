@@ -106,6 +106,25 @@ ALIASES = {
     "cancel checkout": "discard review",
     "cancel review": "discard review",
 }
+COUNT = r"(\d+|" + "|".join(NUMS) + r")"
+MEAL_COUNT = re.compile(
+    r"\b(?:meal|lunch|dinner|breakfast|food|group|party|plan|meals) (?:for|of) "
+    + COUNT
+    + r"\b(?!\s*(?:min|rs|rupees))"
+)
+PEOPLE = re.compile(
+    r"\b" + COUNT + r" (?:people|guests|friends|persons|log|लोग|लोगों)\b"
+)
+RESIZE = re.compile(
+    r"(?:make (?:it|that) (?:for )?|for )?" + COUNT + r"(?: people| guests)?"
+)
+PICK_PLAN = re.compile(r"(?:add|choose|select) (?:the )?(?:plan|option) (\d+)")
+QUICK_MEAL = re.compile(
+    r"(?:plan (?:a )?)?(?:(?:veg|vegetarian|jain|spicy|non-veg) )*(?:meal|lunch|dinner|breakfast|food) for "
+    + COUNT
+    + r"(?: people| guests)?(?: (?:under|within|below|up to) ₹?\s*\d+)?"
+    r"(?: (?:in|within) \d+ min(?:utes)?)?(?: (?:no|without) (?:peanuts?|dairy|soy|gluten|eggs?))?"
+)
 SELECTION = r"(?:first|second|third|1st|2nd|3rd|it|that|d\d{4})"
 REPLACE_SELECTION = re.compile(r"replace (d\d{4}) with (d\d{4})")
 EDIT = re.compile(
@@ -203,7 +222,16 @@ def normalize(raw):
 
 def direct(text):
     return text in DIRECT or any(
-        pattern.fullmatch(text) for pattern in (EDIT, SWAP, SET_LINE, REPLACE_SELECTION)
+        pattern.fullmatch(text)
+        for pattern in (
+            EDIT,
+            SWAP,
+            SET_LINE,
+            REPLACE_SELECTION,
+            QUICK_MEAL,
+            PICK_PLAN,
+            RESIZE,
+        )
     )
 
 

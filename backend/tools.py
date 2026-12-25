@@ -13,6 +13,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from .auth import identity
 from .commerce import Diet, Rule, Shop
 from .db import PUBLIC, engine
+from .meals import MealRequest, add_plan, plan
 
 url = urlsplit(PUBLIC)
 mcp = FastMCP(
@@ -117,6 +118,20 @@ def search_dishes(
             sort_by,
         )
         return {"items": items[:25], "count": len(items)}
+
+
+@mcp.tool()
+def plan_meal(request: MealRequest) -> dict:
+    """Compare meals for 2–10 people. Budget is the whole meal. Preview only."""
+    with use() as s:
+        return plan(s, request)
+
+
+@mcp.tool()
+def add_meal_to_cart(request: MealRequest, plan_id: str) -> dict:
+    """Use the request and selected plan ID returned by plan_meal. Requires an empty cart. Does not order."""
+    with use("cart") as s:
+        return add_plan(s, request, plan_id)
 
 
 @mcp.tool()

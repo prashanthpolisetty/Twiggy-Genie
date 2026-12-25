@@ -242,3 +242,17 @@ summary{display:list-item;color:var(--green);padding:8px 0}
  .login{padding:22px}
  .login h2{font-size:26px}
 }
+
+.meal{margin-top:12px;border:1px solid #cde2d5;border-radius:18px;overflow:hidden;background:#fbfdfa;font-variant-numeric:tabular-nums}
+.mealTabs{display:flex;gap:3px;background:#e8f2eb;padding:5px}
+.mealTabs button span{display:block;font-size:11px;font-weight:500;line-height:1.5}
+.mealTabs button{display:block;flex:1;padding:7px 1px;border-radius:12px;font-size:12px;color:#315b4c}
+.mealTabs button[aria-pressed=true]{color:#114931;background:white;box-shadow:0 2px 4px #15362514}
+.mealBody{padding:12px 15px 15px}
+.meal .menuLink{font-size:16px;justify-content:space-between;text-align:left;width:100%}
+.mealLines{border-block:1px dashed #cddbd2;margin:10px 0}
+.mealLine{display:grid;grid-template-columns:auto 1fr auto;gap:8px;margin:10px 0;font-size:13px;line-height:1.35}
+.mealLine>span,.mealBudget{font-weight:600;color:var(--green)}
+.mealBudget{font-size:12px}
+.mealBudget progress{height:6px;width:100%;accent-color:var(--green);display:block;margin:6px 0}
+.meal .solid{margin-top:12px}
