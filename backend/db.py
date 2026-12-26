@@ -13,7 +13,11 @@ if os.getenv("APP_ENV", "local") == "local":
     load_dotenv(ROOT / ".local" / "database.env")
 url = os.environ["DATABASE_URL"].replace("postgres://", "postgresql://", 1)
 engine = create_engine(url, pool_pre_ping=True, hide_parameters=True)
-PUBLIC = os.getenv("PUBLIC_URL", "http://127.0.0.1:8000").rstrip("/")
+PUBLIC = (
+    os.getenv("PUBLIC_URL")
+    or os.getenv("RENDER_EXTERNAL_URL")
+    or "http://127.0.0.1:8000"
+).rstrip("/")
 PRODUCTION = os.getenv("APP_ENV", "local") != "local"
 
 

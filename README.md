@@ -48,7 +48,7 @@ On Linux use a configured PostgreSQL DATABASE_URL, a Python virtual environment 
 Copy .env.example to .env if needed. Never commit .env, database data, inbox messages, tokens or provider credentials.
 
 - **Gemini** — set GEMINI_API_KEY and, if necessary, GEMINI_MODEL to a model available to your account. Restart the server. Chat text may be transmitted to Google. Avoid sending sensitive information. Without a key or on provider errors, the graph uses a limited English parser. Inspect the mode and tool names below replies. The fallback does not understand every phrase.
-- **Email** — set SMTP_HOST, SMTP_PORT, MAIL_FROM and optional SMTP_USER and SMTP_PASSWORD for a STARTTLS relay. No messages are sent externally by default. APP_ENV=production requires HTTPS PUBLIC_URL and SMTP configuration.
+- **Email** — set SMTP_HOST, SMTP_PORT, MAIL_FROM and optional SMTP_USER and SMTP_PASSWORD for a STARTTLS relay. No messages are sent externally by default. APP_ENV=production requires an HTTPS origin, MAIL_FROM and either RESEND_API_KEY or SMTP_HOST.
 - **Database** — DATABASE_URL uses a SQLAlchemy PostgreSQL connection URL. Use TLS with a managed database. Local credentials are specific to this machine.
 
 ## API and external MCP
@@ -78,7 +78,7 @@ The runner starts its own temporary server, database schema and mailbox. It requ
 
 For an optional live model check, run `.\.venv\Scripts\python.exe -B -m evals.live_smoke`. It uses one synthetic Gemini prompt with the configured API key, consumes quota and simulates an approved order in an isolated schema. The report contains timings and actions only.
 
-Run `python -m evals.concurrent` to exercise six accounts in parallel against an isolated local server. To include four additional live Gemini searches, run `python -m evals.live_smoke --extended`. This may consume up to five requests. A fallback response fails the provider check even if the ordering behavior was correct. After HTTP errors the backend waits 30 seconds before retrying Gemini. Unknown or unsupported allergy restrictions pause ordering and revoke outstanding approvals. Clear chat limits only after confirming ingredients with the restaurant.
+Run `python -m evals.concurrent` to exercise six accounts in parallel against an isolated local server. To include five additional live Gemini searches, run `python -m evals.live_smoke --extended`. This may consume six prompts plus any model retries. A fallback response fails the provider check even if the ordering behavior was correct. After HTTP errors the backend waits 30 seconds before retrying Gemini. Unknown or unsupported allergy restrictions pause ordering and revoke outstanding approvals. Clear chat limits only after confirming ingredients with the restaurant.
 
 For separate test commands, start the local server first and use an isolated local database. Tests create disposable users and use a test mail transport. Set TWIGGY_OFFLINE=1 to force the offline evaluation even when a model key is saved.
 
@@ -91,6 +91,10 @@ The evaluation uses authenticated FastAPI requests with separate temporary profi
 
 ## Deployment
 
-The Dockerfile builds the React bundle and runs FastAPI on port 8000. Configure an external PostgreSQL database, HTTPS reverse proxy, PUBLIC_URL, SMTP and optional Gemini credentials. Use the same origin for web and API traffic and forward the public Host header. Build with `docker build -t twiggy-genie .` and configure runtime secrets via the hosting platform. Do not mount the developer's database directory into the web container. The included GitHub Actions workflow builds the UI and runs the app and tests against PostgreSQL.
+On Render, create a Blueprint from this repository using render.yaml. It requests a free Docker service and private PostgreSQL database in Singapore. Supply GEMINI_API_KEY, RESEND_API_KEY and a verified MAIL_FROM in the dashboard. Resend uses HTTPS and takes precedence over SMTP. Render supplies the public URL. For a custom domain set PUBLIC_URL to its HTTPS origin. The free database expires after 30 days.
+
+Check /health for 120 restaurants and 3,000 dishes. Verify email delivery and log in before testing /mcp with a scoped token. Keep secrets out of source control.
+
+The Dockerfile builds the React bundle and runs FastAPI on port 8000. Configure an external PostgreSQL database, HTTPS reverse proxy, PUBLIC_URL, email delivery and optional Gemini credentials. Use the same origin for web and API traffic and forward the public Host header. Build with `docker build -t twiggy-genie .` and configure runtime secrets via the hosting platform. Do not mount the developer's database directory into the web container. The included GitHub Actions workflow builds the UI and runs the app and tests against PostgreSQL.
 
 Before public exposure, configure trusted proxies and distributed rate limits, monitor failures, restore a backup in staging, verify provider credentials and run the external client against the public URL. This workspace is a local challenge build. Docker, CI and cloud publishing require separate verification.

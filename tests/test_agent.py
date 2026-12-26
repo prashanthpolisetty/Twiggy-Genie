@@ -105,3 +105,16 @@ def test_invalid_credentials_do_not_repeat():
 )
 def test_local_phrases(message, expected):
     assert normalize(message) == expected
+
+
+def test_unknown_filters_preserve_allergy_guard():
+    with patch.object(
+        httpx.AsyncClient,
+        "post",
+        return_value=response(
+            '{"dish":"unknown","cuisine":"Unknown","allergies":["unknown"]}'
+        ),
+    ):
+        intent, mode = extract(Gemini())
+    assert mode == "Gemini" and not intent.dish and not intent.cuisine
+    assert intent.allergies == ["unknown"]

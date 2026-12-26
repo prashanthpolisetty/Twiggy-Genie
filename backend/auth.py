@@ -10,6 +10,7 @@ from email.message import EmailMessage
 from typing import Literal
 from urllib.parse import urlsplit
 
+import httpx
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -22,10 +23,16 @@ hasher = PasswordHasher()
 dummy = hasher.hash(secrets.token_urlsafe())
 SECURE = PUBLIC.startswith("https://")
 COOKIE = "__Host-twiggy" if SECURE else "twiggy_session"
-if PRODUCTION and (
-    not SECURE or not os.getenv("SMTP_HOST") or not os.getenv("MAIL_FROM")
-):
-    raise RuntimeError("Production needs HTTPS PUBLIC_URL and SMTP_HOST / MAIL_FROM.")
+
+
+def mail_enabled():
+    return bool(os.getenv("RESEND_API_KEY") or os.getenv("SMTP_HOST"))
+
+
+if PRODUCTION and (not SECURE or not mail_enabled() or not os.getenv("MAIL_FROM")):
+    raise RuntimeError(
+        "Production needs HTTPS, MAIL_FROM and RESEND_API_KEY or SMTP_HOST."
+    )
 if not PRODUCTION and urlsplit(PUBLIC).hostname not in ("localhost", "127.0.0.1"):
     raise RuntimeError("Local mode is loopback-only.")
 
@@ -94,11 +101,32 @@ def browser(db, request):
 def deliver(email, kind, code):
     purpose = "verify your account" if kind == "verify" else "reset your password"
     content = f"Use {code} to {purpose} in Twiggy Genie. This code expires in 15 minutes. If you did not request it, ignore this message."
-    if not os.getenv("SMTP_HOST"):
+    if not mail_enabled():
+        if PRODUCTION:
+            raise HTTPException(503, "Email unavailable.")
         mailbox = ROOT / ".local" / "mailbox.txt"
         mailbox.parent.mkdir(exist_ok=True)
         mailbox.write_text(f"To {email}\n{content}\n", encoding="utf8")
         mailbox.chmod(0o600)
+        return
+    if not os.getenv("MAIL_FROM"):
+        raise HTTPException(503, "Missing email sender.")
+    if key := os.getenv("RESEND_API_KEY"):
+        try:
+            response = httpx.post(
+                "https://api.resend.com/emails",
+                headers={"Authorization": f"Bearer {key}"},
+                json={
+                    "from": os.environ["MAIL_FROM"],
+                    "to": [email],
+                    "subject": "Twiggy Genie account code",
+                    "text": content,
+                },
+                timeout=8,
+            )
+            response.raise_for_status()
+        except httpx.HTTPError:
+            raise HTTPException(503, "Email unavailable. Please try later.") from None
         return
     msg = EmailMessage()
     msg["From"] = os.environ["MAIL_FROM"]
@@ -163,7 +191,7 @@ def account(
                 )
                 issue(db, u["id"], kind, 900, raw=email + ":" + code)
                 deliver(email, kind, code)
-            return {"sent": True, "local": not os.getenv("SMTP_HOST")}
+            return {"sent": True, "local": not mail_enabled()}
         if action in ("verify", "reset"):
             if (
                 not u

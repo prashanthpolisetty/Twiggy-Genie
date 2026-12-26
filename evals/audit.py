@@ -26,6 +26,7 @@ def isolated():
         PGOPTIONS="-c search_path=" + schema,
         PUBLIC_URL=url,
         SMTP_HOST="",
+        RESEND_API_KEY="",
         GEMINI_API_KEY="",
         TWIGGY_OFFLINE="1",
     )

@@ -35,7 +35,7 @@ PROMPT = (
     "as dishes or portion counts. Preferences only narrow results. "
     "Diet choices: veg, egg, jain, any, nonveg. "
     f"Cuisines: {CUISINES}. Allergens: {ALLERGENS}. "
-    "Use the value unknown for an exclusion outside the supported labels."
+    "Only use unknown in allergies for unsupported exclusions. Omit absent dish and cuisine."
 )
 
 
@@ -62,10 +62,13 @@ class Gemini:
     async def _request(self, client, key, model, text):
         config = {
             "responseMimeType": "application/json",
+            "responseJsonSchema": Intent.model_json_schema(),
             "temperature": 0,
             "maxOutputTokens": 512,
         }
-        if model == "gemini-3.8-flash":
+        if model == "gemini-3.1-flash-lite":
+            config["thinkingConfig"] = {"thinkingLevel": "minimal"}
+        elif model == "gemini-3.8-flash":
             config["thinkingConfig"] = {"thinkingLevel": "low"}
         response = await client.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -96,7 +99,19 @@ class Gemini:
             raise ValueError("Incomplete response")
         parts = candidate["content"]["parts"]
         body = "".join(p["text"] for p in parts if not p.get("thought"))
-        return Intent.model_validate_json(body)
+        intent = Intent.model_validate_json(body)
+        # Missing dish/cuisine placeholders are not menu search terms.
+        # Unknown allergy labels must still reach the refusal guard.
+        for field in ("dish", "cuisine"):
+            if getattr(intent, field).casefold() in {
+                "unknown",
+                "none",
+                "any",
+                "n/a",
+                "null",
+            }:
+                setattr(intent, field, "")
+        return intent
 
     async def extract(self, key, primary, backup, text):
         models = [

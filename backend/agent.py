@@ -31,8 +31,8 @@ from .language import (
 from .tools import invoke
 
 KEY = None if os.getenv("TWIGGY_OFFLINE") == "1" else os.getenv("GEMINI_API_KEY")
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
-BACKUP = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.1-flash-lite")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
+BACKUP = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.8-flash")
 provider = Gemini()
 
 

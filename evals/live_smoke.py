@@ -19,7 +19,7 @@ def main():
     parser.add_argument(
         "--extended",
         action="store_true",
-        help="Use four further synthetic model calls for constraints and dialogue.",
+        help="Use five further synthetic model calls for constraints and dialogue.",
     )
     options = parser.parse_args()
     key = os.getenv("GEMINI_API_KEY") or dotenv_values(Path(".env")).get(
@@ -100,6 +100,10 @@ def main():
                     "budget_diet_allergy",
                 ),
                 ("Show me a Jain lunch without gluten", "jain"),
+                (
+                    "Please feed me and my two roommates a vegetarian meal within ₹600",
+                    "group",
+                ),
                 ("I am allergic to soy. Do you have any Chinese food?", "soy_conflict"),
                 (
                     "What does Dosa Junction 7 recommend? Please show only that restaurant.",
@@ -122,6 +126,13 @@ def main():
                             and "peanut" not in d["allergens"]
                             for d in picks
                         )
+                    )
+                elif scenario == "group":
+                    ok = bool(answer["plans"]) and all(
+                        p["total"] <= 600
+                        and sum(d["qty"] for d in p["items"]) == 3
+                        and all(d["veg_type"] == "veg" for d in p["items"])
+                        for p in answer["plans"]
                     )
                 elif scenario == "jain":
                     ok = bool(picks) and all(
