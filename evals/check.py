@@ -31,12 +31,19 @@ def main():
                 # live_smoke loads the local key in the child and uses synthetic messages only.
                 modules = ["evals.live_smoke"]
                 env.pop("GEMINI_API_KEY", None)
+            if "--live-actions" in sys.argv:
+                modules = ["evals.live_actions"]
+                env.pop("GEMINI_API_KEY", None)
             if "--browser" in sys.argv:
                 modules = ["evals.browser"]
             if "--scenarios" in sys.argv:
                 modules = ["evals.scenarios"]
             if "--audit" in sys.argv:
                 modules = ["evals.audit"]
+            for split in ("baseline", "development", "holdout"):
+                if "--" + split in sys.argv:
+                    modules = ["evals.semantic"]
+                    env["TWIGGY_SPLIT"] = split
             for module in modules:
                 subprocess.run(
                     [sys.executable, "-B", "-m", module]

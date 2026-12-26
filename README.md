@@ -1,13 +1,13 @@
 # Twiggy Genie
 
-A restaurant-first ordering assistant for AccioJob India AI Open, Round 2. React and Tailwind run on the same origin as FastAPI. PostgreSQL stores accounts and commerce state. LangGraph calls registered tools from the official MCP SDK. Gemini can extract search constraints when configured. All orders simulate delivery and do not collect money.
+A restaurant-first ordering assistant for AccioJob India AI Open, Round 2. React and Tailwind run on the same origin as FastAPI. PostgreSQL stores accounts and commerce state. LangGraph calls registered tools from the official MCP SDK. Gemini can propose typed actions and search constraints when configured. All orders simulate delivery and do not collect money.
 
 ## Problem and design
 
 Twiggy Genie turns a food request into an editable, simulated order. A user can ask about earlier results, change a group size, check a budget, and approve a priced basket. All channels must agree on account ownership, dietary limits, availability and prices.
 
 ~~~text
-React + Tailwind → FastAPI → LangGraph → local dialogue rules / Gemini filters
+React + Tailwind → FastAPI → LangGraph → local dialogue rules / Gemini intents
                       │                         ↓
                       │                  Python MCP registry ← /mcp client
                       └────────────────→ Commerce ←──────┘
@@ -20,6 +20,8 @@ The database links restaurants to dishes and each account to a profile, addresse
 ### Chat walkthrough
 
 Use Hyderabad and an empty cart, then ask for two dosas for two people within ₹200. Change to one person and ask for the fastest dosa. Compare the first and third options. Ask for the first option’s listed allergens, then add the first one to the cart. Change the quantity to two and ask how much is left. A ₹184 unit price makes two portions ₹368. The cart stays at one and ₹16 remains. Open **View tool activity** to inspect the recorded operations. Use **Reset filters** to retain the transcript or **New chat** to discard it. Both preserve the cart and saved profile. Change saved restrictions in Preferences.
+
+Try asking which option is milder, then say “Put that in my basket.” A unique winner stays in focus. “Double it” uses the locked cart quantity and checks the new total before writing. A tie or unclear target prompts a question. “What's left?” uses the current quote. Review still requires explicit approval in the app.
 
 ### Registered tools
 
@@ -79,7 +81,7 @@ On Linux use a configured PostgreSQL DATABASE_URL, a Python virtual environment 
 
 Copy .env.example to .env if needed. Never commit .env, database data, inbox messages, tokens or provider credentials.
 
-- **Gemini** — set GEMINI_API_KEY and, if necessary, GEMINI_MODEL to a model available to your account. Restart the server. Chat text may be transmitted to Google. Avoid sending sensitive information. Without a key or on provider errors, the graph uses a limited English parser. Inspect the mode and tool names below replies. The fallback does not understand every phrase.
+- **Gemini** — set GEMINI_API_KEY and, if necessary, GEMINI_MODEL to a model available to your account. Restart the server. The current message and compact context (option and cart IDs, quantities, focus and party size) may be transmitted to Google. Avoid sending sensitive information. Without a key or on provider errors, the graph uses local English and Hinglish rules. Inspect the mode, tool calls and objective in **View tool activity**. The fallback does not understand every phrase.
 - **Email** — set SMTP_HOST, SMTP_PORT, MAIL_FROM and optional SMTP_USER and SMTP_PASSWORD for a STARTTLS relay. No messages are sent externally by default. APP_ENV=production requires an HTTPS origin, MAIL_FROM and either RESEND_API_KEY or SMTP_HOST.
 - **Database** — DATABASE_URL uses a SQLAlchemy PostgreSQL connection URL. Use TLS with a managed database. Local credentials are specific to this machine.
 
@@ -101,25 +103,20 @@ Run the offline suite from the repository root with a running local PostgreSQL r
 .\.venv\Scripts\python.exe -B -m evals.check
 ~~~
 
-Pass --scenarios for dialogue cases or --browser for the browser journey only. [Evaluation report](EVALUATION_REPORT.md) summarizes measured results. [Scenario records](TEST_RESULTS.json) include expected operations, actual tool calls, constraints and timings. The baseline dataset and new cases use different denominators. The measured local run passed 76/76 (100%) new cases, 82 pytest tests and 41/41 HTTP and MCP checks. Of 40 supplied cases, 34 passed and six had no eligible target. The optional live run passed six synthetic requests.
+Pass --scenarios for the existing conversation suite or --browser for the Chromium journey. Run the following after the main checks. The last command merges the frozen results into TEST_RESULTS.json.
 
+~~~powershell
+python -B -m evals.check --development
+python -B -m evals.check --holdout
+~~~
 
-For the complete local audit, build the UI, install the Playwright Chromium browser once, and run the following with the local PostgreSQL cluster available.
+See [evaluation report](EVALUATION_REPORT.md) for measured results, limitations and failed attempts. [Scenario records](TEST_RESULTS.json) contain expected and actual operations, cart data and timings. The development split includes six known regressions scored separately. Holdout cases were withheld from tuning runs. Neither split represents the organizer's private tests.
 
-```powershell
-Set-Location frontend
-npm.cmd ci
-npm.cmd run build
-npx.cmd playwright install chromium
-Set-Location ..
-.\.venv\Scripts\python.exe -B -m evals.audit
-```
-
-The runner starts its own temporary server, database schema and mailbox. It requires a local PostgreSQL role with schema creation rights. It disables Gemini and SMTP, runs pytest, all 40 dataset intents, live HTTP and MCP checks, and a Chromium user journey. It then closes the server and drops its own schema. Timings are generated locally in `evals/audit-results.json`. The 15 additional MCP scenarios are independent of the organizer's hidden tests.
+The 26 December local evaluation passed 87 pytest tests, 41 HTTP and MCP checks, 76 existing conversations, six reported regressions, 63 development cases and 22 held-out cases. The 85 new cases averaged 24.8 ms with P95 48.2 ms offline. The supplied dataset yielded 34 passes and six unexercised targets. The last live runs passed six food requests and three contextual edits. Earlier runs encountered provider failures and parsing errors. The report records all attempts.
 
 For an optional live model check, run `.\.venv\Scripts\python.exe -B -m evals.live_smoke`. It uses one synthetic Gemini prompt with the configured API key, consumes quota and simulates an approved order in an isolated schema. The report contains timings and actions only.
 
-Run `python -m evals.concurrent` to exercise six accounts in parallel against an isolated local server. To include five additional live Gemini searches, run `python -m evals.check --live`. This may consume six prompts plus any model retries. A fallback response fails the provider check even if the ordering behavior was correct. After HTTP errors the backend waits 30 seconds before retrying Gemini. Unknown or unsupported allergy restrictions pause ordering and revoke outstanding approvals. Clear chat limits only after confirming ingredients with the restaurant.
+Run `python -m evals.concurrent` to exercise six accounts in parallel against an isolated local server. To include five additional live Gemini searches, run `python -m evals.check --live`. This may consume six prompts plus any model retries. A fallback response fails the provider check even if the ordering behavior was correct. Run `python -m evals.check --live-actions` for three additional synthetic Gemini cart edits. Failed providers enter a cooldown of at least 30 seconds. Both provider attempts share a 4.8 second deadline. Unknown or unsupported allergy restrictions pause ordering and revoke outstanding approvals. Clear chat limits only after confirming ingredients with the restaurant.
 
 For separate test commands, start the local server first and use an isolated local database. Tests create disposable users and use a test mail transport. Set TWIGGY_OFFLINE=1 to force the offline evaluation even when a model key is saved.
 

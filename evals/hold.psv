@@ -1,0 +1,23 @@
+setup|intent|goal|utterance
+choices|add_to_cart|3|I'll take the third dish
+choices|add_to_cart|1|Put number one in the basket for me
+focus|add_to_cart|2|I'll have that one then
+cart|remove_from_cart|0|Please drop the dosa from my bag
+cart|remove_from_cart|0|Take that one out of the cart
+two|update_cart_item|4|Can you double that for me
+two|update_cart_item|1|Cut it down by one
+cart|update_cart_item|3|I'd like two more servings
+cart|update_cart_item|2|Bas do kar do
+two|budget|632|How much money is still available
+cap|afford|168|Could I afford one extra plate
+cart|cart|184|What's in the bag right now
+choices|compare|spice_level:min|Which of these is gentlest on spice
+choices|compare|rating:max|Which has the highest score
+choices|compare|eta:min|Which would get to me the quickest
+wide|compare|price:min|Which costs the least of the bunch
+wide|compare|price:max|Which is the most expensive one here
+choices|clarify|safe|Put one of these in my bag
+cart|clarify|safe|Don't remove that item please
+cap|update_cart_item|blocked|Add another helping
+choices|compare|dairy:avoid|Which of these would suit someone avoiding milk
+group|search_dishes|solo|My friend isn't coming after all

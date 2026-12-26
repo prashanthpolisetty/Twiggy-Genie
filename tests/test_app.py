@@ -684,3 +684,121 @@ def test_meal_comparison_preserves_selection(clients):
     assert answer["memory"]["plan_ids"] == [p["id"] for p in plans]
     assert chat_turn(a, "go with the second option")["trace"] == ["add_meal_to_cart"]
     assert a.get(api + "/cart").json()["total"] == plans[1]["total"]
+
+
+def test_semantic_model_context_and_guarded_edit(clients, monkeypatch):
+    from backend.gemini import Intent
+
+    a, *_ = clients
+    a.put(api + "/profile", json=profile("Hyderabad", "any", 1000)).raise_for_status()
+    picks = chat_turn(a, "dosa within ₹200")["picks"]
+    monkeypatch.setattr(agent, "KEY", "mock")
+    suggestion = Intent(action="add", target="recommendations", dish_reference="second")
+    with patch.object(
+        agent.provider, "extract", return_value=(suggestion, "Gemini")
+    ) as model:
+        assert (
+            chat_turn(a, "Could I possibly grab the first suggestion")["action"]
+            == "clarify"
+        )
+        assert not a.get(cart.rsplit("/", 1)[0]).json()["cart"]
+        res = chat_turn(a, "Could I possibly grab the second suggestion")
+        assert (
+            res["trace"] == ["add_to_cart"]
+            and res["activity"]["objective"] == "verified"
+        )
+        assert a.get(api + "/cart").json()["cart"] == {picks[1]["id"]: 1}
+        prompt = model.call_args.args[-1]
+        assert picks[1]["id"] in prompt
+        assert all(
+            x not in prompt
+            for x in (
+                "Example",
+                "address",
+                "email",
+                "description",
+                "messages",
+                "dosa within",
+            )
+        )
+        assert not chat_turn(a, "Tell me a story about the second dish")["trace"]
+        assert chat_turn(a, "Don't grab the second suggestion")["action"] == "clarify"
+        assert chat_turn(a, "Email x@example.com")["mode"] == "Offline parser"
+    assert not a.get(api + "/orders").json()
+
+
+def test_cart_postcondition_rolls_back_false_positive(clients):
+    a, *_ = clients
+    with patch.object(agent, "invoke", return_value={"cart": {}}):
+        r = a.post(api + "/chat", json={"text": "remove D1511"})
+        assert r.json()["action"] == "clarify"
+    assert add(a, "D1511").is_success
+    with patch.object(agent, "invoke", return_value={"cart": {}}):
+        r = a.post(api + "/chat", json={"text": "remove D1511"})
+        assert r.status_code == 409 and "verified" in r.json()["detail"]
+    assert a.get(api + "/cart").json()["cart"] == {"D1511": 1}
+
+
+def test_comparison_focus_ties_and_retry(clients):
+    a, *_ = clients
+    a.put(api + "/profile", json=profile("Hyderabad", "any", 1000)).raise_for_status()
+    options = chat_turn(a, "fastest dosa within ₹200")["picks"]
+    tie = chat_turn(a, "Which one is the hottest?")
+    assert tie["activity"]["comparison"]["ids"] == [
+        d["id"] for d in options if d["spice_level"] == 5
+    ]
+    assert chat_turn(a, "put that in my bag")["action"] == "clarify"
+    unclear = chat_turn(a, "Which of them is better?")
+    assert unclear["action"] == "clarify" and "Highest rating" not in unclear["answer"]
+    choice = chat_turn(a, "Which has the least spice?")
+    assert (
+        choice["memory"]["focus"] == "D0848"
+        and choice["activity"]["objective"] == "verified"
+    )
+    assert chat_turn(a, "I'll have that one")["activity"]["total"] == 184
+    a.delete(api + "/chat/filters").raise_for_status()
+    msg = {"text": "Double it", "request_id": str(uuid4())}
+    assert a.post(api + "/chat", json=msg).json()["activity"]["total"] == 368
+    assert a.post(api + "/chat", json=msg).json()["action"] == "replay"
+    assert a.get(api + "/cart").json()["cart"] == {"D0848": 2}
+
+
+def test_no_unverified_metadata_or_unapproved_order():
+    from pydantic import ValidationError
+
+    from backend.comparison import rank
+    from backend.gemini import Intent
+
+    for action in ("approve", "place_order", "checkout", "cancel_order", "clear_cart"):
+        with pytest.raises(ValidationError):
+            Intent(action=action)
+    for attr in ("price", "eta", "spice_level", "rating", "value", "remaining"):
+        assert (
+            rank(
+                [{"id": "a"}, {"id": "b"}],
+                Intent(
+                    action="compare",
+                    comparison_attribute=attr,
+                    comparison_direction="max",
+                ),
+                None,
+            )
+            is None
+        )
+
+
+def test_mixed_provider_labels_keep_explicit_restriction(clients, monkeypatch):
+    a, *_ = clients
+    monkeypatch.setattr(agent, "KEY", "mock")
+    mixed = agent.Intent(
+        allergies=["SOY", "unknown"], dietary_constraints=["gluten-free"]
+    )
+    with patch.object(agent.provider, "extract", return_value=(mixed, "Gemini")):
+        assert (
+            chat_turn(a, "I am allergic to soy. Any ideas for dinner?")["action"]
+            == "refuse"
+        )
+    state = a.get(api + "/state").json()
+    assert "soy" in state["limits"]["allergies"]
+    assert state["limits"]["unverified_restriction"] and not state["menu"]
+    assert not state["pending"] and not state["orders"]

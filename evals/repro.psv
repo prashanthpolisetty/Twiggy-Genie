@@ -1,0 +1,7 @@
+setup|intent|goal|utterance
+choices|add_to_cart|1|Please put the first one in my basket.
+cart|update_cart_item|2|Double it.
+cart|budget|816|How much can I still spend?
+cart|cart|184|What have I got in my basket?
+cart|remove_from_cart|0|Take the dosa out of my basket.
+choices|compare|spice_level:min|Which one is the least spicy?

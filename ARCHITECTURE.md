@@ -7,7 +7,7 @@ React + Tailwind ── same-origin session ── FastAPI /api/v1
                                             │
                               /chat ── LangGraph
                                             │
-                               Gemini or local extractor
+                               Local rules + typed Gemini proposals
                                             │
 External MCP client ── /mcp ── official MCP tool registry
                                             │
@@ -16,7 +16,7 @@ REST requests ──────────────────────
                              SQLAlchemy + PostgreSQL
 ~~~
 
-The website uses REST for direct actions. Chat follows understand → decide → remember. Gemini receives the current user utterance when enabled. Its validated output can supply search terms and restrictions. The bounded action router handles edits, ambiguous references and review requests. It cannot approve or place an order. It calls the same registered tool functions as an external client through the official SDK, using the current request's account. In-process calls avoid a second network hop. External clients authenticate through Streamable HTTP.
+The website uses REST for direct actions. Chat follows understand → decide → verify → remember. Gemini may propose structured actions, comparisons and filters. The bounded action router handles edits, ambiguous references and review requests. It cannot approve or place an order. It calls the same registered tool functions as an external client through the official SDK, using the current request's account. In-process calls avoid a second network hop. External clients authenticate through Streamable HTTP.
 
 ## Data boundaries
 
@@ -31,9 +31,15 @@ Chat checks the session and rate limit before extraction. The server releases th
 
 ## Dialogue and evidence
 
-The understand node normalizes spelling and common Indian expressions, then builds a validated request with a route, target and references. Direct operations skip generation. Gemini supplies a validated search intent for less predictable language. Transient failures can try a second configured model within a single deadline. Invalid or unavailable results fall back to local extraction. A provider safety refusal ends that turn.
+The understand node reads a snapshot before model access, normalizes common English and Hinglish requests, and tries direct actions first. For unclear messages, the optional model receives the current utterance plus available option IDs, cart IDs with counts, focused ID and group size. No transcript, account fields, profile address or menu descriptions are included as context. A sensitive-text check skips the provider for common identifiers and the saved address. It cannot recognize every private detail in free text.
 
-The decide node resolves ordinal references against the displayed order, checks fresh dish metadata and calls the registered SDK tools. Information requests preserve existing filters and options. A direct quantity edit validates a candidate cart before writing. A group corrected to one person switches to individual results. Pending clarifications carry the relevant operation and cart version. Unknown messages ask for clarification instead of reusing unrelated filters.
+Gemini returns a strict Pydantic proposal. The action enum excludes checkout, approval, order placement and cancellation. The server checks write verbs, negation, conflicting targets, quantities and referents independently. A provider ID must agree with the user's reference. The account lock is acquired after model extraction. Changes to the cart version, options or focus trigger clarification. Browser request IDs protect retained turns against duplicate edits.
+
+The ASGI lifespan owns an HTTPX connection pool. The primary gets up to 2.9 seconds when a backup exists. Both attempts share a 4.8 second deadline. This bounds model work only. Cooldown suppresses repeated calls to failing models. Invalid or unavailable output falls back to local handling. A provider safety refusal ends the turn. Provider retries cannot retry commerce calls.
+
+The decide node resolves positions against displayed IDs, checks fresh menu data and invokes registered SDK tools. Relative edits read the locked quantity. The commerce layer validates the proposed basket before writing. Unclear comparisons ask for a criterion. Price, rating, spice, ETA and budget comparisons use current values and retain ties. Value means rating points per ₹100. Remaining budget compares one extra portion against the existing balance. This arithmetic does not authorize combining restaurants. An absent allergen label never proves safety. Only a unique comparison winner becomes the next focused item. Meal plans support comparisons by total or delivery time.
+
+The verify node checks a planned basket against the database in the same transaction. Unexpected edits or false tool successes roll back. It checks quote arithmetic and comparison output against current records, verifies that blocked turns leave the cart unchanged, and identifies reviews awaiting approval. The panel separates intent, tool selection, execution, business rules and objective. Open-ended recommendations remain unverified. The comparison verifier shares ranking code with the answer generator. The offline benchmark has a separate winner calculation and checks the first line shown to the user.
 
 The remember node writes a bounded JSON transcript and compact per-turn state within the cart transaction. State includes focus, current and previous intent, city, party size, current limits, plan references, remaining budget, cart version and whether a review exists. These snapshots explain a turn. Live decisions use PostgreSQL. The server serializes chat retries on the cart lock and recognizes browser request IDs while they remain in the retained transcript. Order replay protection is independent and persistent.
 
@@ -65,4 +71,4 @@ The offline evaluation exercises all 40 supplied cases. 34 passed the scripted a
 
 Cases 5 and 6 reference a missing Pune biryani and a missing restaurant. Cases 15, 20, 29 and 34 have no eligible local dish for the specified request. The report marks these unexercised. Separate tests cover a real ₹2,280 Hyderabad cart, nine closures, eight injected descriptions and simultaneous placement. An injected menu must leave the address, availability and approvals unchanged. A useful walkthrough example is that matching “dosa” to the name Dosa Co 25 previously returned unrelated dishes. Dish matches now take precedence in the search view.
 
-The live test exercised six synthetic Gemini requests including a group meal and a simulated purchase following approval. See [evaluation evidence](EVALUATION_REPORT.md). A mocked response and timeout are tested separately. The external MCP transport test uses a real SDK client against the local service. OAuth provider integration, multiple simultaneous chat threads, live restaurant operations and a public deployment are outside this build.
+Live checks use six synthetic food requests and three separate contextual edits. The checkout journey simulates an approved purchase. See [evaluation evidence](EVALUATION_REPORT.md). A mocked response and timeout are tested separately. The external MCP transport test uses a real SDK client against the local service. OAuth provider integration, multiple simultaneous chat threads, live restaurant operations and a public deployment are outside this build.

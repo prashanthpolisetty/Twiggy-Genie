@@ -89,6 +89,7 @@ function Activity({chat}){
  {turns.map((a,i)=><details key={i} open={i===0}>
   <summary>{a.intent.replaceAll("_"," ")} · {a.status} · {a.ms} ms</summary>
   <p>{a.request}</p><small>{a.mode} · {a.guard}</small>
+  {a.objective&&<><small>Tool selection {a.selection} · Execution {a.execution}</small><small>Objective {a.objective}</small></>}
   <p>{[...a.constraints.diets,...a.constraints.allergies.map(x=>"Exclude "+x),a.constraints.budget!=null&&"Limit "+money(a.constraints.budget),a.constraints.minutes!=null&&a.constraints.minutes+" min",a.constraints.unverified_restriction&&"Ordering paused"].filter(Boolean).join(" · ")||"No active filters"}</p>
   {a.calls.map((call,k)=><div className="box" key={k}><strong>{call.tool}</strong> · {call.status} · {call.ms} ms
    <small>{JSON.stringify(call.parameters)}</small>{call.count!=null&&<small>{call.count} results</small>}</div>)}

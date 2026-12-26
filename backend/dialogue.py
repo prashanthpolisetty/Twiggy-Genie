@@ -5,7 +5,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from .comparison import rank
 from .constraints import price_limit
+from .gemini import Intent
 from .language import COUNT, ORDINAL, normalize
 
 
@@ -13,6 +15,9 @@ class Request(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     text: str
     kind: Literal[
+        "adjust",
+        "deny",
+        "unchanged",
         "parse",
         "budget",
         "afford",
@@ -31,6 +36,7 @@ class Request(BaseModel):
     ] = "parse"
     refs: tuple[str, ...] = ()
     target: str = ""
+    spec: Intent | None = None
 
 
 REF = re.compile(r"\b(first|second|third|last|1st|2nd|3rd|d\d{4})\b")
@@ -204,7 +210,7 @@ def advice(d, limits, qty):
     return " · ".join(parts)
 
 
-async def handle(req, s, mem, tool, reply):
+async def handle(req, s, mem, tool, reply, expect):
     kind, t = req.kind, req.text
     if kind in {"parse", "venues", "alternatives"}:
         return None
@@ -212,6 +218,23 @@ async def handle(req, s, mem, tool, reply):
     def ask(text):
         return reply(text, action="clarify")
 
+    if kind == "deny":
+        return reply(
+            "I can’t bypass ordering rules. Only you can approve checkout.",
+            action="refuse",
+        )
+    if kind == "unchanged":
+        return reply("I kept the same choices, cart and filters.")
+    if kind == "clarify":
+        if len(req.refs) > 1 or (s.convo["picks"] and not s.cart):
+            return ask(
+                "I haven’t added anything. Which option do you mean? Give one position or dish ID."
+            )
+        if s.cart:
+            return ask(
+                "Your cart is unchanged. Should I keep the item, change the quantity or remove it?"
+            )
+        return ask("Which item and action do you want?")
     if kind == "explain":
         if "jain" in t:
             return reply(
@@ -299,6 +322,7 @@ async def handle(req, s, mem, tool, reply):
                 "Which cart item should I remove? "
                 + ", ".join(d["id"] + " " + d["name"] for d in lines)
             )
+        expect("remove_from_cart", matches[0]["id"])
         await tool("remove_from_cart", dish_id=matches[0]["id"])
         return reply(f"Removed {matches[0]['name']}.")
     ids = s.convo["picks"] or sorted(s.cart)
@@ -337,32 +361,31 @@ async def handle(req, s, mem, tool, reply):
     if kind == "compare" and len(items) < 2:
         return ask("Which two options should I compare?")
     lines = [describe(d) for d in items]
+    comparison = None
     if kind == "compare":
-        field = (
-            "eta"
-            if re.search("fast|soon|time|quick", t)
-            else "price"
-            if re.search("cheap|price|cost", t)
-            else "rating"
-        )
-        best = (
-            min(d[field] for d in items)
-            if field != "rating"
-            else max(d[field] for d in items)
-        )
-        lines.insert(
-            0,
-            {"eta": "Fastest", "price": "Lowest price", "rating": "Highest rating"}[
-                field
-            ]
-            + " · "
-            + " and ".join(d["id"] for d in items if d[field] == best)
-            + ".",
-        )
+        balance = s.limits()["budget"]
+        if balance is not None:
+            balance -= sum(d["qty"] * d["price"] for d in s.lines(s.cart))
+        comparison = rank(items, req.spec, balance)
+        if not comparison:
+            return {
+                **ask(
+                    "Which should I compare — price, spice, rating, delivery or dietary labels? I need a clear criterion and complete menu data.\n"
+                    + "\n".join(lines)
+                    + "\nMissing labels don’t guarantee allergen safety."
+                ),
+                "focus": None,
+            }
+        lines.insert(0, comparison["heading"])
     lines.append("Missing labels don’t guarantee allergen safety.")
     return {
         **reply("\n".join(lines), action="info"),
-        "focus": items[0]["id"] if len(items) == 1 else mem.get("focus"),
+        "focus": (comparison["ids"][0] if len(comparison["ids"]) == 1 else None)
+        if comparison
+        else items[0]["id"]
+        if len(items) == 1
+        else mem.get("focus"),
+        "comparison": comparison,
     }
 
 
@@ -413,9 +436,11 @@ def snapshot(state):
     search = state.get("search", {})
     calls = state["calls"]
     op = calls[-1]["tool"] if calls else action
-    kind = req.kind if req.kind != "parse" else op
+    kind = req.kind if req.kind != "parse" else state["objective"].get("tool", op)
     if op == "remove_from_cart":
         kind = op
+    if req.kind == "adjust":
+        kind = "update_cart_item"
     if action == "review":
         kind = "checkout"
     if action == "refuse":
@@ -424,20 +449,26 @@ def snapshot(state):
         kind = "discard"
     if action == "meal_added":
         kind = "add_meal_to_cart"
-    if kind == "clarify" and req.text.startswith("add "):
+    if kind == "clarify" and req.kind == "parse" and req.text.startswith("add "):
         kind = "add_to_cart"
     if action == "clarify" and "quantity" in state.get("memory", {}):
         kind = "update_cart_item"
     keep = action in {"reply", "blocked", "info", "clarify"} and not search
     meal = search.get("meal") or (old.get("meal") if keep and not s.cart else None)
     ids = [d["id"] for d in state["picks"]] or (s.convo["picks"] if keep else [])
-    focus = state.get("focus") or (old.get("focus") if keep else None)
+    focus = (
+        state.get("focus")
+        if req.kind == "compare"
+        else state.get("focus") or (old.get("focus") if keep else None)
+    )
     items = s.lines(s.cart)
     total = sum(d["price"] * d["qty"] for d in items)
     limits = s.limits()
     remaining = limits["budget"] - total if limits["budget"] is not None else None
     pending = s.pending()
     selected = next((d for d in items if d["id"] == focus), None)
+    if focus and not selected and focus not in ids:
+        focus = None
     if focus and not selected:
         selected = next(
             (
@@ -487,6 +518,8 @@ def snapshot(state):
     checked = op in {
         "add_to_cart",
         "update_cart_item",
+        "remove_from_cart",
+        "clear_cart",
         "add_meal_to_cart",
         "request_confirmation",
         "get_cart",
@@ -512,7 +545,12 @@ def snapshot(state):
         for sensitive in [s.p["address"], s.user.get("email")]
     ):
         msg = "[private request]"
+    verification = state["verification"]
+    if status == "success":
+        status = verification["objective"]
     activity = {
+        **verification,
+        "comparison": state.get("comparison"),
         "request": msg,
         "intent": kind,
         "references": list(req.refs),

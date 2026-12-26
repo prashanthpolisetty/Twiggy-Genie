@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import agent, auth
 from .commerce import ALLERGENS, CITIES, CUISINES, Diet, Profile, Rule, Shop
 from .db import PUBLIC, ROOT, engine, one, setup
+from .semantics import turn_context
 from .tools import mcp
 
 transport = mcp.streamable_http_app()
@@ -22,7 +23,7 @@ transport = mcp.streamable_http_app()
 @asynccontextmanager
 async def lifespan(app):
     setup()
-    async with mcp.session_manager.run():
+    async with mcp.session_manager.run(), agent.provider.lifespan():
         yield
 
 
@@ -301,9 +302,16 @@ def chat(data: Message, request: Request):
     # Check access before extraction. Release the connection while the model runs.
     with engine.begin() as db:
         user = auth.browser(db, request)
-        if not one(
-            db, "select address_id from profiles where owner=:uid", uid=user["id"]
-        )["address_id"]:
+        context = one(
+            db,
+            """select p.address_id,a.label as address,c.version,v.picks,
+              v.messages->-1->'memory' as memory,
+              (select jsonb_object_agg(dish_id,quantity) from cart_items where owner=p.owner) as cart
+              from profiles p join carts c using(owner) join conversations v using(owner)
+              left join addresses a on a.id=p.address_id and a.owner=p.owner where p.owner=:uid""",
+            uid=user["id"],
+        )
+        if not context["address_id"]:
             raise Rule("Save your delivery profile first.")
     auth.limit("chat:" + str(user["id"]), 30, 60)
     with ExitStack() as transaction:
@@ -316,6 +324,7 @@ def chat(data: Message, request: Request):
             data.text,
             data.plan_id,
             str(data.request_id) if data.request_id else None,
+            context=turn_context(context, data.text),
         )
 
 

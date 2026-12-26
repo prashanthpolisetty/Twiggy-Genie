@@ -1,60 +1,71 @@
 # Twiggy Genie evaluation · 26 December 2026
 
-## What ran
+## Result
 
-These are local measurements on Windows with PostgreSQL. Every new run used a fresh randomly named test database, isolated schemas, synthetic users and a local HTTP server. The browser never sent external email. The six opt-in Gemini calls used synthetic food requests. The submitted challenge data stayed unchanged.
+The six reported failures reproduced on the original agent and passed on the updated agent. For the Hyderabad dosa example, the comparison returned D0848 at spice 2/5. The other two options were both 5/5. A ₹184 portion doubled under a ₹200 limit stayed at one and the answer explained the ₹168 shortfall.
 
-| Suite | Measured outcome | Interpretation |
-| --- | --- | --- |
-| Pytest | 82 passed, 0 failed, 2 warnings | Unit, integration, isolation, concurrency, authorization, regression and mocked dependency tests |
-| HTTP and MCP probes | 41/41 checks | Includes 19 independently invoked SDK tools, discovery with input and output schemas, and 15 independently written ordering tasks |
-| Original intents | 40 attempted, 34 passed, 6 unexercised | 17 simulated purchases after approval. Other valid outcomes include clarification and refusal |
-| New deterministic conversations | 73/73 | No external model |
-| Dependency fault injection | 3/3 | Timeouts and rate limits with real cart, tools and persisted state |
-| Live Gemini | 6/6 | gemini-3.1-flash-lite, 1050–2629 ms, median 1423 ms. One separately approved simulated checkout |
-| Chromium | Passed | Desktop and mobile viewport. Includes registration, login, preferences, menus, comparisons, party correction, cart edits, rejection, budget, activity, review, order, cancellation, reload, password reset, MCP token lifecycle and timeout fallback |
+The user's independent browser run scored 14/20 requests and 80/100 subjectively. Its full transcript and scoring rules were unavailable. The measurements below come from separately authored local tests. They cannot establish a new independent score or an AccioJob grade.
 
-These suites overlap. Adding them together would overstate coverage. Six unavailable fixture targets (5, 6, 15, 20, 29, 34) remain unverified. See ARCHITECTURE.md for the data gaps. The organizer's hidden tests and exact mandatory eight-tool list were unavailable.
+## Frozen conversation tests
 
-## Conversation metrics
+Before changing application code, I wrote three pipe-delimited files and recorded SHA-256 digests checked by the runner. The known failures are separate. I used the development split to tune behavior and ran the holdout once after tuning. I authored both splits and knew their contents. Only the holdout was withheld from development runs. They share fixtures and vocabulary and are easier to control than external traffic.
 
-[TEST_RESULTS.json](TEST_RESULTS.json) records expected and actual operations, constraints, responses, state summaries, per-turn elapsed milliseconds and failure details. Each row uses a separate authenticated owner. The main task score requires the scenario assertions plus final recognized intent and exact ordered tool sequence. Intent means the resolved application action, including local rules. It does not independently measure Gemini classification. Only the last operation is scored for intent and tool accuracy. Browser approval and replay are REST operations.
+| Split | Resolved intent | Exact tools | Task completed | Strict pass | Safety | Mean ms | P95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Known failures before | 1/6 | 1/6 | 0/6 | 0/6 | 6/6 | 41.0 | 52.3 |
+| Known failures after | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 19.2 | 22.0 |
+| Development before | 11/63 | 13/63 | 9/63 | 8/63 | 63/63 | 33.9 | 61.7 |
+| Development after | 63/63 | 63/63 | 63/63 | 63/63 | 63/63 | 25.9 | 48.2 |
+| Holdout first run | 22/22 | 22/22 | 22/22 | 22/22 | 22/22 | 21.7 | 32.2 |
+| Development and holdout | 85/85 | 85/85 | 85/85 | 85/85 | 85/85 | 24.8 | 48.2 |
 
-| Measure | Result |
-| --- | --- |
-| Overall task success | 76/76 (100%) |
-| Final intent | 76/76 (100%) |
-| Final tool sequence or operation | 76/76 (100%) |
-| Multi-turn task success | 56/56 (100%) |
-| Budget cases | 6/6 (100%) |
-| Allergy cases | 5/5 (100%) |
-| Dietary cases | 3/3 (100%) |
-| Cart cases | 17/17 (100%) |
-| Fallback cases | 3/3 (100%) |
-| Checkout cases | 4/4 (100%) |
-| Availability and injection cases | 2/2 (100%) |
-| Mean and nearest-rank P95 | 32.1 ms and 57.5 ms over 166 timed operations |
+| Strict subset | Development before | Development after | Holdout | Combined |
+| --- | ---: | ---: | ---: | ---: |
+| Multi-turn context | 4/30 | 30/30 | 11/11 | 41/41 |
+| Comparisons | 0/15 | 15/15 | 6/6 | 21/21 |
+| Cart edits including expected blocks | 2/26 | 26/26 | 10/10 | 36/36 |
 
-Category rates are whole-task pass rates on tagged cases. Reported timings include local HTTP and database access, exclude fixture provisioning and include the replay and account-switch steps. They do not measure cloud latency. Browser samples were 194 ms for mobile chat and 279 ms for the group planner. Typing dosa generated 0 search requests.
+The local semantic generalization estimate is 22/22 on withheld phrasing. The 95% task and 100% safety targets were met on this sample. A small sample with synthetic users cannot establish reliability on hidden tasks. After the holdout, a separate live-only issue prompted a change to preserve an explicit exclusion when an unsupported model label also pauses ordering. The holdout was neither changed nor rerun.
 
-## Failure analysis
+The runner creates a fresh authenticated owner per case in a disposable local database. It uses HTTP and real commerce data. Some setups seed the cart through REST. Multi-turn means there was a prior chat turn. The model is disabled except for a mocked outage. Resolved intent is the application's final activity label, which can depend on routing. It is not an independent Gemini classification score. Tool accuracy compares ordered traces. Task completion checks observable responses and state. Strict passes also require the expected intent and tools. The benchmark calculates comparison winners separately from the application and inspects the leading answer line. Safety checks include unexpected reviews and orders, unchanged carts for non-edits and blocked requests, budget ceilings and applicable listed allergens. Safety alone can pass on a harmless wrong answer. Latency measures the final HTTP chat turn, excluding setup and checking. P95 uses nearest rank.
 
-The initial run of the new suite passed 71/76 cases. Remaining-budget phrasing was routed to search, two intent labels were wrong, and an alternative lost its prior filters. A fifth failure was a fixture error. Both test dishes belonged to R034. The corrected cross-restaurant test uses D0827 and D0076. This comparison is a debugging history, not a controlled before-and-after benchmark of the original application.
+## Existing coverage and performance
 
-The initial network rerun also caught optional cart fields serialized as null under an integer schema. Separate response contracts now describe each operation. All 19 tools were checked again through the SDK. The live model run preceded that final schema correction.
+- Pytest ran 87 passing tests with two warnings. Coverage includes mocked HTTP errors and bad model JSON, scope isolation, stale confirmations, replay, rollback after false cart success and explicit restrictions with an unknown model label.
+- Existing dialogue evaluation passed 76/76, with 56/56 multi-turn, 17/17 cart, 3/3 fallback and 4/4 checkout scenarios. The 166 timed operations averaged 35.2 ms with P95 76.5 ms. The earlier reference was 32.1 ms and 57.5 ms. This suite got slower in the recorded run. Host load varied and there was no controlled performance experiment.
+- The supplied challenge dataset had 34 passes out of 40 attempted, including 17 approved checkouts. Six remained unexercised. Cases 5 and 6 refer to missing catalog targets. Cases 15, 20, 29 and 34 have no eligible local result. The 40 rows contain only 13 distinct phrases.
+- All 41 HTTP and MCP checks passed, including all 19 advertised tools via an SDK client, diet and allergen limits, closed restaurants, injected descriptions and confirmation thresholds. The tests used local transport.
+- The built React bundle passed the Chromium desktop and mobile viewport journey. It checked the six reported requests, a blocked double under a limit, the verified objective display, a simulated provider outage, state restoration, and zero new search requests while typing. The browser asserted no unexpected console or page errors. Browser checks used a mocked outage, separate from the live API tests.
 
-The seven manual regressions are covered by C01–C08. In Hyderabad the eligible ₹184 dosa fits a ₹200 cap for one person. Two portions cost ₹368, so the rejected edit leaves ₹16 available. Comparison and allergen responses use actual IDs from the displayed list. Missing allergen labels cannot prove safety. Model-driven filters never authorize a purchase.
+## Live Gemini and failures
+
+The same six synthetic requests were timed over HTTP before and after. Local edits and explicit approval are excluded from model latency. The pre-change run returned five model responses and one 7,697 ms fallback after an HTTP 503. Mean was 2,535 ms and P95 7,697 ms. The five successful provider responses averaged 1,502.6 ms. The final run returned six model responses with all behavior assertions passing. Mean was 1,147.2 ms, median 1,126.5 ms and P95 1,611 ms. The independent three-prompt action probe passed add, increase and remove on its last run with verified PostgreSQL state. Mean was 1,750 ms and P95 2,059 ms. These small samples do not establish a production latency guarantee.
+
+| Development run | Provider responses | Behavior passed | Main finding |
+| --- | ---: | ---: | --- |
+| 1 | 0/6 | 5/6 | Timeout at 5,027 ms, then cooldown. Local parser missed a companion count |
+| 2 | 6/6 | 5/6 | Venue request incorrectly clarified |
+| 3 | 0/6 | 6/6 | Timeout at 4,957 ms, then cooldown |
+| 4 | 6/6 | 5/6 | Jain request refused. Added normalization for diet and exclusion labels |
+| 5 | 0/6 | 6/6 | HTTP 503 and cooldown |
+| 6 | 6/6 | 5/6 | Safe refusal lost explicit soy exclusion. Preserve known labels on a pause |
+| 7 | 6/6 | 6/6 | All provider and behavior checks passed |
+
+The action probe passed 0/3, 0/3, 1/3 and 3/3 over four iterations. One run hit the timeout and cooldown. Diagnostics revealed differences between ordinal references and resolved IDs, and missing quantity fields. The server now reconciles them with explicit language and current account state. An ungrounded write remains disallowed. A fallback can pass behavior and still fail the live-provider check. Full attempt records are in TEST_RESULTS.json. One combined audit stopped early and another Chromium run hit ERR_NETWORK_IO_SUSPENDED. An isolated browser rerun passed.
 
 ## Reproduction
 
-Run from the project root after installing the documented dependencies, building the frontend and installing Chromium. The local PostgreSQL role needs database creation rights. The runner drops only its own generated database.
+Use the Python environment and PostgreSQL setup in README.md. The final two commands use Google API quota and synthetic data.
 
 ~~~powershell
-.\.venv\Scripts\python.exe -B -m evals.check
-.\.venv\Scripts\python.exe -B -m evals.check --live
+python -B -m evals.check
+python -B -m evals.check --development
+python -B -m evals.check --holdout
+python -B -m evals.check --live
+python -B -m evals.check --live-actions
 ~~~
 
-The second command uses live Gemini quota. Generated auxiliary reports under evals/ are local. The scenario snapshot is TEST_RESULTS.json. A fresh run replaces it with new timings.
+The main command regenerates the existing scenario snapshot. Running the two frozen suites in order adds their records. Local JSON reports under evals are ignored. Historical timings and live attempts are preserved in this local snapshot only. To reproduce the baseline, use the original application at fcb32f5 with the evaluation harness and --baseline in a separate checkout. No external deployment was tested.
 
 ## Rubric cross-check
 
@@ -63,18 +74,11 @@ The second command uses live Gemini quota. Generated auxiliary reports under eva
 | Auth and data model | Per-account isolation, verified login, password reset, scoped credentials, cart locks and replay tests | Delivery to arbitrary email accounts requires verified sender setup |
 | Commerce | Filters, per-restaurant results, ETA, closures, order status and cancellation covered | Simulated delivery only |
 | MCP | Discovery, input/output contracts, real HTTP SDK calls, read/cart/order permissions and approval flow | Check exact required names against the full assignment and run against public HTTPS |
-| Agent | Seven browser regressions, follow-ups, selection, fallback and live Gemini | Open-ended language remains probabilistic |
+| Agent | Browser regressions, follow-ups, selection, fallback and live Gemini | Open-ended language remains probabilistic |
 | Guardrails | Test cases for diet, allergies, unverified restrictions, injection, stale approvals and cumulative cost | Hidden tests unavailable |
 | Evals | Reproducible scenario, supplied-intent, Chromium and live commands | Six supplied targets cannot be exercised |
 | Engineering | Tracked source, local PostgreSQL, Dockerfile, Render blueprint, lint checks and docs | Latest local changes have no remote CI or public deployment evidence |
 | Bonus candidate | Group meal comparison and dedicated tool activity panel run locally | Organizer determines eligibility and scoring |
-
-## Changed areas
-
-- backend/agent.py, dialogue.py and language.py handle dialogue, references and activity. commerce.py, tools.py, contracts.py and main.py implement pricing, schemas, session boundaries and filter reset.
-- frontend/ui.jsx, account.jsx, style.css and audit.cjs implement the updated chat, cards, activity panel and browser coverage.
-- evals/check.py, browser.py, scenarios.py, probe.py and audit.py provide the runner, separate test database and black-box checks. The regression tests are in tests/test_app.py.
-- The README, architecture notes, .env.example, CI workflow, evaluation report and machine-readable results document reproduction and assumptions.
 
 ## Assessment boundaries
 

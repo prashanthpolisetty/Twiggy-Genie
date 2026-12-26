@@ -1,4 +1,4 @@
-"""LangGraph proposes filters. A bounded action router is the only tool caller."""
+"""LangGraph interprets typed actions. A bounded action router is the only tool caller."""
 
 import asyncio
 import json
@@ -16,6 +16,7 @@ from .commerce import ALLERGENS, CUISINES, Rule, Shop
 from .constraints import DISHES, VENUE, exclusions, price_limit
 from .gemini import Gemini, Intent
 from .language import (
+    COUNT,
     EDIT,
     MEAL_COUNT,
     NUMS,
@@ -29,7 +30,9 @@ from .language import (
     direct,
     number,
 )
+from .semantics import fallback, local, model_message, proposal
 from .tools import invoke
+from .verification import verify
 
 KEY = None if os.getenv("TWIGGY_OFFLINE") == "1" else os.getenv("GEMINI_API_KEY")
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
@@ -38,6 +41,11 @@ provider = Gemini()
 
 
 class Turn(TypedDict, total=False):
+    context: dict
+    comparison: dict | None
+    before: dict
+    objective: dict
+    verification: dict
     open_shop: Callable[[], Shop]
     shop: Shop
     message: str
@@ -64,10 +72,13 @@ async def understand(state):
     text = state["message"]
     intent = Intent()
     mode = "Offline parser"
-    request = dialog.parse(text)
+    ctx = state.get("context", {})
+    request = local(dialog.parse(text), ctx)
     normalized = request.text
     if (
         request.kind != "parse"
+        and not (request.kind == "compare" and not request.spec)
+        or request.spec is not None
         or direct(normalized)
         or re.search(r"\b(?:one|1) person\b", normalized)
         or normalized in {"anything cheaper", "order history", "plan a meal"}
@@ -81,12 +92,64 @@ async def understand(state):
         )
     ):
         mode = "Local command"
-    elif KEY and not re.search(
-        r"@|https?://|(?:\d[ -]?){8,}|(?:password|api key|bearer|otp)\b",
-        text,
-        re.IGNORECASE,
+    elif (
+        KEY
+        and not ctx.get("private")
+        and not re.search(
+            r"@|https?://|(?:\d[ -]?){8,}|(?:password|api key|bearer|otp)\b",
+            text,
+            re.IGNORECASE,
+        )
     ):
-        intent, mode = await provider.extract(KEY, MODEL, BACKUP, text)
+        intent, mode = await provider.extract(
+            KEY, MODEL, BACKUP, model_message(text, ctx)
+        )
+        if intent.dietary_constraints:
+            dietary = set(intent.dietary_constraints)
+            diets = dietary & {"veg", "nonveg", "jain"}
+            if len(diets) == 1 and intent.diet == "any":
+                intent.diet = next(iter(diets))
+            if intent.diet == "jain":
+                dietary.discard("veg")
+            intent.allergies = sorted(set(intent.allergies) | (dietary - {intent.diet}))
+        if intent.delivery_constraints is not None:
+            intent.minutes = (
+                min(intent.minutes, intent.delivery_constraints)
+                if intent.minutes is not None
+                else intent.delivery_constraints
+            )
+        # Explicit venue requests have a local entity. Do not reinterpret the
+        # business name as a dish or a reference to earlier recommendations.
+        if VENUE.search(normalized) and re.search(
+            r"\b(?:recommend\w*|menu|show|list|find)\b", normalized
+        ):
+            intent = intent.model_copy(
+                update={
+                    "action": "search",
+                    "clarification_required": False,
+                    "dish": "",
+                    "cuisine": "",
+                }
+            )
+        if mode.startswith("Gemini") and request.kind != "compare":
+            request = proposal(request, intent, ctx)
+        if (
+            request.kind == "compare"
+            and not request.spec
+            and intent.action == "compare"
+            and re.search(
+                r"price|cost|cheap|expensive|spic|rating|rated|time|deliver|speed",
+                normalized,
+            )
+        ):
+            request = request.model_copy(update={"spec": intent})
+    if (
+        mode.startswith("Offline")
+        and request.kind == "parse"
+        and not ctx.get("private")
+    ):
+        request = fallback(request, ctx)
+    shop = state["open_shop"]()
     return {
         "mode": mode,
         "request": request,
@@ -95,7 +158,9 @@ async def understand(state):
         "trace": [],
         "picks": [],
         "plans": [],
-        "shop": state["open_shop"](),
+        "shop": shop,
+        "before": dict(shop.cart),
+        "objective": {},
     }
 
 
@@ -137,6 +202,20 @@ async def decide(state):
         else {}
     )
 
+    def expect(name, key=None, qty=0, replacement=None, meal=None):
+        planned = dict(state["before"])
+        if meal is not None:
+            planned = {d["id"]: d["qty"] for d in meal}
+        elif name == "clear_cart":
+            planned = {}
+        elif name == "add_to_cart":
+            planned[key] = planned.get(key, 0) + qty
+        elif key:
+            planned.pop(key, None)
+            if qty:
+                planned[replacement or key] = qty
+        state["objective"].update(tool=name, cart=planned)
+
     async def tool(name, **kwargs):
         trace.append(name)
         call = {
@@ -174,8 +253,11 @@ async def decide(state):
             return arg.upper()
         if arg in ORDINAL and ORDINAL[arg] < len(keys):
             return keys[ORDINAL[arg]]
-        if arg in ("it", "that") and len(keys) == 1:
-            return keys[0]
+        if arg in ("it", "that"):
+            if len(keys) == 1:
+                return keys[0]
+            if mem.get("cart_version") == s.version and mem.get("focus") in keys:
+                return mem["focus"]
         return None
 
     def ask_line():
@@ -189,11 +271,46 @@ async def decide(state):
         )
 
     try:
+        ctx = state.get("context", {})
+        if ctx and (
+            ctx["version"] != s.version
+            or ctx["picks"] != s.convo["picks"]
+            or ctx["focus"] != mem.get("focus")
+        ):
+            return reply(
+                "Your cart or options changed. Which item do you mean now?",
+                action="clarify",
+            )
         if state["mode"] == "Gemini · blocked":
             return reply(
                 "I can help with food searches and your cart. Please rephrase your request.",
                 action="refuse",
             )
+        if req.kind == "adjust":
+            key = cart_line(req.target)
+            if not key:
+                return ask_line()
+            n = req.spec.quantity
+            current = s.cart[key]
+            qty = {
+                "increase": current + n,
+                "decrease": current - n,
+                "multiply": current * n,
+                "set": n,
+            }[req.spec.quantity_operation]
+            if qty < 1 or qty > 99:
+                return reply(
+                    "Choose 1 to 99 portions, or explicitly remove the item. Your cart is unchanged.",
+                    action="blocked",
+                )
+            expect("update_cart_item", key, qty)
+            await tool("update_cart_item", dish_id=key, quantity=qty)
+            return {
+                **reply(
+                    f"Updated {key} from {current} to {qty} portions. Cart total ₹{s.quote()['total']}."
+                ),
+                "focus": key,
+            }
         if re.fullmatch(
             r"(?:yes|confirm|checkout|check out|place order|order now|review order|pay)[.!]?",
             t,
@@ -201,6 +318,7 @@ async def decide(state):
             if not s.cart:
                 return clarify()
             if not s.pending():
+                expect("request_confirmation")
                 await tool("request_confirmation")
             return reply(
                 "Review your cart and delivery details. Only you can approve the order.",
@@ -211,24 +329,44 @@ async def decide(state):
             and prior_meal
             and mem.get("plan_ids")
         ):
+            state["objective"]["tool"] = "plan_meal"
             fresh = (await tool("plan_meal", request=prior_meal))["plans"]
             if [p["id"] for p in fresh] != mem["plan_ids"]:
                 return reply(
                     "Those plans have changed. Ask for new options.", action="blocked"
                 )
-            metric = "minutes" if re.search("fast|quick|time|soon", t) else "total"
-            best = min(p[metric] for p in fresh)
+            if req.kind == "compare" and (
+                not req.spec
+                or req.spec.comparison_attribute not in ("price", "eta")
+                or req.spec.comparison_direction not in ("min", "max")
+            ):
+                return reply(
+                    "For meal plans I can compare total price or delivery time. Which do you prefer?",
+                    action="clarify",
+                )
+            metric = (
+                "minutes"
+                if req.spec and req.spec.comparison_attribute == "eta"
+                else "total"
+            )
+            high = req.spec and req.spec.comparison_direction == "max"
+            best = (max if high else min)(p[metric] for p in fresh)
             lines = [
                 f"{i}. {p['restaurant']} · ₹{p['total']} · {p['minutes']} min"
                 + (
-                    " · " + ("fastest" if metric == "minutes" else "lowest total")
+                    " · "
+                    + (
+                        ("slowest" if high else "fastest")
+                        if metric == "minutes"
+                        else ("highest total" if high else "lowest total")
+                    )
                     if p[metric] == best
                     else ""
                 )
                 for i, p in enumerate(fresh, 1)
             ]
             return reply("\n".join(lines), action="info")
-        response = await dialog.handle(req, s, mem, tool, reply)
+        response = await dialog.handle(req, s, mem, tool, reply, expect)
         if response is not None:
             return response
         if t in (*ORDINAL, "last"):
@@ -252,6 +390,7 @@ async def decide(state):
                     mem,
                     tool,
                     reply,
+                    expect,
                 )
         selection = PICK_PLAN.fullmatch(t)
         if selection or (
@@ -276,6 +415,7 @@ async def decide(state):
                     "That plan is no longer active. Ask for new meal options.",
                     action="blocked",
                 )
+            expect("add_meal_to_cart", meal=offered[pos]["items"])
             added = await tool(
                 "add_meal_to_cart", request=prior_meal, plan_id=offered[pos]["id"]
             )
@@ -284,6 +424,7 @@ async def decide(state):
                 action="meal_added",
             )
         if t in ("clear cart", "empty cart"):
+            expect("clear_cart")
             await tool("clear_cart")
             return reply("I emptied your cart.")
         if t in ("my orders", "order history", "order status", "track my order"):
@@ -402,6 +543,7 @@ async def decide(state):
                     },
                 }
             qty = number(edit[2])
+            expect("update_cart_item", key, qty)
             await tool("update_cart_item", dish_id=key, quantity=qty)
             return reply(
                 f"Updated {key} to {qty}. Cart total ₹{s.quote()['total']}."
@@ -415,6 +557,7 @@ async def decide(state):
                 key = cart_line(arg)
                 if not key:
                     return ask_line()
+                expect("remove_from_cart", key)
                 await tool("remove_from_cart", dish_id=key)
                 return reply("Item removed.")
             if verb in ("make it", "make that", "quantity"):
@@ -424,6 +567,7 @@ async def decide(state):
                         **ask_line(),
                         "memory": {"pending": "quantity", "quantity": qty},
                     }
+                expect("update_cart_item", next(iter(s.cart)), qty)
                 await tool("update_cart_item", dish_id=next(iter(s.cart)), quantity=qty)
                 return reply(
                     f"Quantity updated to {qty}. Cart total ₹{s.quote()['total']}."
@@ -488,6 +632,12 @@ async def decide(state):
             if previous.get("replace_id") and verb in ("choose", "select"):
                 if key not in s.convo["picks"]:
                     return clarify()
+                expect(
+                    "update_cart_item",
+                    previous["replace_id"],
+                    previous["quantity"],
+                    key,
+                )
                 updated = await tool(
                     "update_cart_item",
                     dish_id=previous["replace_id"],
@@ -506,6 +656,7 @@ async def decide(state):
             if verb in ("choose", "select") and key not in s.convo["picks"]:
                 return clarify()
             count = 1 if explicit else previous.get("quantity", 1)
+            expect("add_to_cart", key, count)
             await tool("add_to_cart", dish_id=key, quantity=count)
             q = s.quote()
             item = next(d for d in q["items"] if d["id"] == key)
@@ -537,6 +688,10 @@ async def decide(state):
             x["diets"] = sorted(diets)
         allergies = set(x.get("allergies", [])) | set(intent.allergies)
         labels = exclusions(t)
+        # Keep verified exclusions even if a second, unsupported label
+        # requires a full ordering pause.
+        if labels:
+            x["allergies"] = sorted(set(x.get("allergies", [])) | labels)
         if (
             x.get("unverified_restriction")
             or labels is None
@@ -592,6 +747,7 @@ async def decide(state):
             "" if restaurant else intent.cuisine,
         )
         if req.kind == "venues":
+            state["objective"]["tool"] = "search_restaurants"
             venues = (await tool("search_restaurants", cuisine=cuisine))["items"][:5]
             return reply(
                 "\n".join(
@@ -643,6 +799,14 @@ async def decide(state):
             sort_by = "eta"
         group = MEAL_COUNT.search(t) or PEOPLE.search(t) or resize
         guests = number(group[1]) if group else intent.guests
+        companions = re.search(
+            r"\b(?:me|myself) (?:and|plus|with) (?:my )?"
+            + COUNT
+            + r" (?:friends|roommates|guests|colleagues|classmates|siblings)\b",
+            t,
+        )
+        if companions:
+            guests = 1 + number(companions[1])
         refine = prior_meal and (
             resize
             or sort_by != "recommended"
@@ -699,6 +863,7 @@ async def decide(state):
                     ),
                     "search": {"meal": request},
                 }
+            state["objective"]["tool"] = "plan_meal"
             result = await tool("plan_meal", request={**request, "guests": guests})
             plans = result["plans"]
             if plans:
@@ -726,6 +891,7 @@ async def decide(state):
             and not (dish or cuisine or restaurant)
             and (
                 req.kind == "alternatives"
+                or t == "milder"
                 or ceiling is not None
                 or eta is not None
                 or labels
@@ -746,7 +912,7 @@ async def decide(state):
             return reply("Choose a quantity between 1 and 99.", action="blocked")
         if not any(
             [
-                req.kind == "alternatives" and previous,
+                (req.kind == "alternatives" or t == "milder") and previous,
                 dish,
                 cuisine,
                 restaurant,
@@ -773,11 +939,18 @@ async def decide(state):
             "quantity": count,
             "sort_by": sort_by,
         }
+        if t == "milder" and previous and s.convo["picks"]:
+            ids = s.convo["picks"]
+            source = s.dishes(
+                ids=[mem["focus"] if mem.get("focus") in ids else ids[0]]
+            )[0]
+            search.update(max_spice=source["spice_level"] - 1, spicy=False)
         if "cheaper" in t and previous and s.convo["picks"]:
             prior = next(
                 m["picks"] for m in reversed(s.convo["messages"]) if m.get("picks")
             )
-            search["max_price"] = prior[0]["price"] - 1
+            anchor = next((d for d in prior if d["id"] == mem.get("focus")), prior[0])
+            search["max_price"] = anchor["price"] - 1
         skip = set()
         if req.kind == "alternatives":
             ids = s.convo["picks"]
@@ -797,6 +970,7 @@ async def decide(state):
                 search.update(spicy=False, max_spice=reference[0]["spice_level"] - 1)
             if "within my budget" not in t:
                 skip = set(ids)
+        state["objective"]["tool"] = "search_dishes"
         items = [
             d
             for d in (await tool("search_dishes", **search))["items"]
@@ -862,6 +1036,17 @@ async def decide(state):
         }
     except (Rule, ToolError) as error:
         message = str(error).split(": ", 1)[-1]
+        if (
+            re.search(
+                r"validation error|traceback|input_value|sqlalchemy|exception|https?://|pydantic",
+                message,
+                re.IGNORECASE,
+            )
+            or len(message) > 350
+        ):
+            message = (
+                "I couldn’t validate that request. Please check the item and quantity."
+            )
         if "exceeds your" in message and state["calls"]:
             q = state["calls"][-1]["parameters"].get("quantity")
             if q is not None:
@@ -899,19 +1084,22 @@ def remember(state):
 graph = StateGraph(Turn)
 graph.add_node("understand", understand)
 graph.add_node("decide", decide)
+graph.add_node("verify", verify)
 graph.add_node("remember", remember)
 graph.add_edge(START, "understand")
 graph.add_edge("understand", "decide")
-graph.add_edge("decide", "remember")
+graph.add_edge("decide", "verify")
+graph.add_edge("verify", "remember")
 graph.add_edge("remember", END)
 assistant = graph.compile()
 
 
-def chat(open_shop, message, plan_id=None, request_id=None):
+def chat(open_shop, message, plan_id=None, request_id=None, context=None):
     state = asyncio.run(
         assistant.ainvoke(
             {
                 "open_shop": open_shop,
+                "context": context or {},
                 "message": message,
                 "plan_id": plan_id,
                 "request_id": request_id,
