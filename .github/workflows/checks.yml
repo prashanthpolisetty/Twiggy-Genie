@@ -27,4 +27,4 @@ jobs:
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
-      - run: python -m evals.audit
+      - run: python -m evals.check

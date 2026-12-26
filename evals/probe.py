@@ -241,7 +241,17 @@ def probe(url, inbox):
                 ClientSession(r, w) as client,
             ):
                 await client.initialize()
-                advertised = {t.name for t in (await client.list_tools()).tools}
+                discovered = (await client.list_tools()).tools
+                advertised = {t.name for t in discovered}
+                check(
+                    "MCP input and output schemas",
+                    all(
+                        t.inputSchema.get("type") == "object"
+                        and t.outputSchema
+                        and t.outputSchema.get("type") == "object"
+                        for t in discovered
+                    ),
+                )
                 called = set()
 
                 async def tool(name, error=False, **kwargs):

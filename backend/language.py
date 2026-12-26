@@ -113,7 +113,7 @@ MEAL_COUNT = re.compile(
     + r"\b(?!\s*(?:min|rs|rupees))"
 )
 PEOPLE = re.compile(
-    r"\b" + COUNT + r" (?:people|guests|friends|persons|log|लोग|लोगों)\b"
+    r"\b" + COUNT + r" (?:people|guests|friends|persons?|log|लोग|लोगों)\b"
 )
 RESIZE = re.compile(
     r"(?:make (?:it|that) (?:for )?|for )?" + COUNT + r"(?: people| guests)?"
@@ -125,7 +125,7 @@ QUICK_MEAL = re.compile(
     + r"(?: people| guests)?(?: (?:under|within|below|up to) ₹?\s*\d+)?"
     r"(?: (?:in|within) \d+ min(?:utes)?)?(?: (?:no|without) (?:peanuts?|dairy|soy|gluten|eggs?))?"
 )
-SELECTION = r"(?:first|second|third|1st|2nd|3rd|it|that|d\d{4})"
+SELECTION = r"(?:first|second|third|last|previous|1st|2nd|3rd|it|that|d\d{4})"
 REPLACE_SELECTION = re.compile(r"replace (d\d{4}) with (d\d{4})")
 EDIT = re.compile(
     r"(make it|make that|quantity|add|order|remove|choose|select)\s+(?:the )?("

@@ -256,3 +256,21 @@ summary{display:list-item;color:var(--green);padding:8px 0}
 .mealBudget{font-size:12px}
 .mealBudget progress{height:6px;width:100%;accent-color:var(--green);display:block;margin:6px 0}
 .meal .solid{margin-top:12px}
+
+.chatLimits{padding:7px 18px;background:#f7faf6;font-size:12px;line-height:1.6;color:var(--green);max-height:108px;overflow:auto;border-bottom:1px solid var(--line)}
+.chatLimits button{min-height:28px;font-size:12px;text-decoration:underline;text-underline-offset:3px}
+.chatLimits button:disabled{text-decoration:none}
+.chatHead{padding:12px 16px}
+.messages{overscroll-behavior:contain;padding:15px 18px;min-height:0}
+.bubble{white-space:pre-line}
+.events details{border-bottom:1px solid var(--line);padding:14px 0;overflow-wrap:anywhere}
+.events summary{cursor:pointer;font-weight:700;color:var(--green);text-transform:capitalize}
+.events p{margin:9px 0}
+.events small{white-space:pre-wrap}
+aside.expandedChat{display:flex;position:fixed;inset:0;margin:auto;z-index:45;width:min(820px,96vw);height:96dvh;box-shadow:0 0 0 100vmax #12312580}
+body:has(.expandedChat){overflow:hidden}
+.expandedChat .messages{padding-inline:clamp(16px,5vw,55px)}
+.expandedChat .meal{max-width:460px}
+.chatVenue .pick button.text-left{text-align:left;min-width:0}
+.chatVenue .add{flex-shrink:0}
+@media(max-width:480px){.chatHead{padding:9px}.chatHead button{width:29px}.chatHead small{font-size:10px}.chatLimits{padding:4px 12px}.chatFoot{padding:9px 12px}.chatHead .avatar{display:none}.messages{padding:12px}.chatFoot form input{font-size:16px}}

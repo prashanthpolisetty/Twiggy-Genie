@@ -229,6 +229,7 @@ class Order(Data):
 
 
 class Message(Data):
+    request_id: UUID | None = None
     plan_id: str | None = Field(None, pattern=r"^[a-f0-9]{20}$")
     text: str = Field(min_length=1, max_length=500, pattern=r"\S")
 
@@ -310,7 +311,22 @@ def chat(data: Message, request: Request):
         def open_shop():
             return transaction.enter_context(contextmanager(shop)(request))
 
-        return agent.chat(open_shop, data.text, data.plan_id)
+        return agent.chat(
+            open_shop,
+            data.text,
+            data.plan_id,
+            str(data.request_id) if data.request_id else None,
+        )
+
+
+@app.delete("/api/v1/chat/filters")
+def reset_filters(s=Session):
+    s.constrain({})
+    # Keep the transcript but stop resolving old options after a reset.
+    s.sql("""update conversations set picks='[]', messages=case when jsonb_array_length(messages)>0
+        then messages || '[{"text":"Temporary filters cleared. Saved preferences still apply."}]'::jsonb
+        else messages end where owner=:uid""")
+    return {"ok": True}
 
 
 @app.delete("/api/v1/chat")

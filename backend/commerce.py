@@ -184,7 +184,7 @@ class Shop:
         if rid:
             where += " and r.id=:rid"
         sql = (
-            """select d.*,r.name restaurant,r.city,r.is_open as open,r.lat,r.lng,r.cuisine
+            """select d.*,r.name restaurant,r.city,r.is_open as open,r.rating as restaurant_rating,r.lat,r.lng,r.cuisine
                from dishes d join restaurants r on r.id=d.restaurant_id where """
             + where
         )
@@ -229,6 +229,7 @@ class Shop:
         min_spice=0,
         quantity=1,
         sort_by: Literal["recommended", "price", "eta"] = "recommended",
+        max_spice: int = 5,
     ):
         if not 1 <= quantity <= 99 or not set(exclude or []) <= set(ALLERGENS):
             raise Rule("Unsupported allergen or quantity.")
@@ -249,7 +250,8 @@ class Shop:
             if cuisine and d["cuisine"].lower() != cuisine.lower():
                 continue
             if (
-                d["spice_level"] < max(min_spice, 4 if spicy else 0)
+                d["spice_level"] > max_spice
+                or d["spice_level"] < max(min_spice, 4 if spicy else 0)
                 or d["rating"] < min_rating
             ):
                 continue
@@ -281,7 +283,16 @@ class Shop:
             ]
         if sort_by in ("price", "eta"):
             return sorted(matches, key=lambda d: (d[sort_by], -d["rating"], d["id"]))
-        matches.sort(key=lambda d: (d["eta"] - 12 * d["rating"], d["price"], d["id"]))
+        matches.sort(
+            key=lambda d: (
+                d["eta"]
+                - 12 * d["rating"]
+                - 2 * d["restaurant_rating"]
+                + d["price"] / 100,
+                d["price"],
+                d["id"],
+            )
+        )
         seen = set()
         first, other = [], []
         for d in matches:

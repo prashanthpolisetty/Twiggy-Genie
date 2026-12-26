@@ -1,6 +1,6 @@
 import {Account,Connections,Preferences,api} from "./account"
 import React,{useEffect,useState,useRef,useMemo} from "react"
-import {Store,ArrowLeft,ChevronRight} from "lucide-react"
+import {Maximize2,Minimize2,Store,ArrowLeft,ChevronRight} from "lucide-react"
 import {createRoot} from "react-dom/client"
 import {ShoppingBag,MapPin,ChevronDown,Clock3,Sparkles,Search,SlidersHorizontal,ArrowUp,Plus,Minus,ArrowRight,X,Settings2,Leaf,Flame,Star,Utensils,ReceiptText,Workflow,ShieldCheck,Trash2,RefreshCw,Check,MessageCircle,ChefHat} from "lucide-react"
 import {Food} from "./food"
@@ -83,7 +83,29 @@ function MealPlans({plans,active,busy,send,openMenu}){
  </section>
 }
 
+function Activity({chat}){
+ const turns=chat.map(m=>m.activity).filter(Boolean).reverse()
+ return <div className="events">{!turns.length&&<p>Send a message to see how Genie handles it.</p>}
+ {turns.map((a,i)=><details key={i} open={i===0}>
+  <summary>{a.intent.replaceAll("_"," ")} · {a.status} · {a.ms} ms</summary>
+  <p>{a.request}</p><small>{a.mode} · {a.guard}</small>
+  <p>{[...a.constraints.diets,...a.constraints.allergies.map(x=>"Exclude "+x),a.constraints.budget!=null&&"Limit "+money(a.constraints.budget),a.constraints.minutes!=null&&a.constraints.minutes+" min",a.constraints.unverified_restriction&&"Ordering paused"].filter(Boolean).join(" · ")||"No active filters"}</p>
+  {a.calls.map((call,k)=><div className="box" key={k}><strong>{call.tool}</strong> · {call.status} · {call.ms} ms
+   <small>{JSON.stringify(call.parameters)}</small>{call.count!=null&&<small>{call.count} results</small>}</div>)}
+  {!a.calls.length&&<small>No tool invoked</small>}
+  <p>{a.result}</p><strong>Cart {money(a.total)}{a.remaining!=null&&" · "+money(a.remaining)+" remaining"}</strong>
+ </details>)}</div>
+}
+
 function App(){
+ const [large,enlarge]=useState(false)
+ const [phase,setPhase]=useState(false)
+ useEffect(()=>{if(!large)return
+   const escape=e=>{if(e.key==="Escape"&&!document.querySelector("dialog[open]"))enlarge(false)}
+   document.addEventListener("keydown",escape)
+   return ()=>document.removeEventListener("keydown",escape)
+ },[large])
+
  const [s,S]=useState(),[filters,F]=useState(initial),[modal,M]=useState("")
  const [chat,H]=useState([welcome]),[prompt,T]=useState(""),[mobile,B]=useState(false),[toast,N]=useState(""),[failure,E]=useState("")
  const [focus,D]=useState(null),[busy,U]=useState(false),[thinking,setThinking]=useState(false)
@@ -100,7 +122,7 @@ function App(){
        const {dish_id,quantity,id,step,external,order_id}=params
        const route={
         add_to_cart:["cart/items","POST",params],update_cart_item:["cart/items/"+dish_id,"PATCH",{quantity}],
-        clear_cart:["cart","DELETE"],chat:["chat","POST",params],reset_search:["chat","DELETE"],
+        clear_cart:["cart","DELETE"],chat:["chat","POST",params],reset_search:["chat","DELETE"],reset_filters:["chat/filters","DELETE"],
         request_confirmation:["confirmations","POST"],discard:["confirmations","DELETE"],
         approve:["confirmations/"+id+"/approve","POST",{step,external}],
         cancel_order:["orders/"+order_id+"/cancel","POST"]
@@ -111,7 +133,7 @@ function App(){
        if(cached&&state.menu_key===cached.key&&!state.menu)state.menu=cached.items
        cachedMenu.current=state.menu_key?{key:state.menu_key,items:state.menu}:null
        S(state)
-       if(action==="chat"||action==="reset_search")H([welcome,...state.messages])
+       if(["chat","reset_search","reset_filters"].includes(action))H([welcome,...state.messages])
        return {...state,...data}
       }catch(e){
        if(e.status===401){cachedMenu.current=null;S(null)}
@@ -123,7 +145,7 @@ function App(){
     return queue.current=queue.current.then(exec,exec)
  }
  function filter(delta){F(f=>({...f,limit:initial.limit,...delta}));if(!delta.limit)expand({})}
- function openMenu(rid){
+ function openMenu(rid){enlarge(false);
    if(!filters.rid)previous.current={...filters,scroll:window.scrollY}
    filter({...initial,rid,sort:filters.sort});close();B(false);window.scrollTo(0,0)
  }
@@ -136,7 +158,7 @@ function App(){
    if(r.pending&&new URLSearchParams(location.search).has("review"))M("Cart")
  })},[])
  useEffect(()=>{const i=setInterval(()=>{if(!document.hidden&&!busy&&["Orders","Cart","My account"].includes(modal))run()},4000);return ()=>clearInterval(i)},[modal,busy])
- useEffect(()=>{if(messages.current)messages.current.scrollTop=messages.current.scrollHeight},[chat,mobile])
+ useEffect(()=>{if(messages.current){const el=messages.current,last=el.querySelector(".genie:last-child");el.scrollTop=last&&last.clientHeight>el.clientHeight?el.scrollTop+last.getBoundingClientRect().top-el.getBoundingClientRect().top-8:el.scrollHeight}},[chat,mobile])
  if(s===null)return <Account brand={brand}/>
  if(!s)return <div className="p-10">{failure||"Opening the kitchen…"}</div>
  const cfg=s
@@ -148,7 +170,9 @@ function App(){
  async function send(t,plan_id){
    if(!t.trim()||busy)return
    T("");setThinking(true);H(h=>[...h,{user:true,text:t}])
-   const r=await run("chat",{text:t,plan_id})
+   const delay=setTimeout(()=>setPhase(true),1200)
+   const r=await run("chat",{text:t,plan_id,request_id:crypto.randomUUID()})
+   clearTimeout(delay);setPhase(false)
    setThinking(false)
    if(r.error)H(h=>[...h,{text:r.error}])
    if(r.action==="review")M("Cart")
@@ -201,7 +225,7 @@ function App(){
       {!filters.rid&&<select aria-label="Cuisine" className="chip" value={filters.cuisine} onChange={e=>filter({cuisine:e.target.value})}><option value="">All cuisines</option>{cfg.cuisines.map(c=><option key={c}>{c}</option>)}</select>}
       {searching&&<button onClick={()=>filter({...initial,rid:filters.rid})}>Clear <X/></button>}
     </div>
-    {(stickyLimits.length>0||limit.unverified_restriction)&&<div className="hint mb-4"><ShieldCheck/>{limit.unverified_restriction?"Ordering paused. Verify your restriction with the restaurant before resetting chat limits.":stickyLimits.join(" · ")} {Object.keys(s.extra).length>0&&<button onClick={resetChat}>Reset chat limits</button>}</div>}
+    {(stickyLimits.length>0||limit.unverified_restriction)&&<div className="hint mb-4"><ShieldCheck/>{limit.unverified_restriction?"Ordering paused. Verify your restriction with the restaurant before resetting chat limits.":stickyLimits.join(" · ")} {Object.keys(s.extra).length>0&&<button onClick={()=>run("reset_filters")}>Reset chat limits</button>}</div>}
     {groups.slice(0,filters.limit).map(g=>{
      const all=filters.rid||expanded[g.id]||groups.length===1
      const n=g.dishes.length
@@ -232,30 +256,41 @@ function App(){
     {groups.length>filters.limit&&<button className="bordered mx-auto mt-6" onClick={()=>filter({limit:filters.limit+4})}>More restaurants · {filters.limit} of {groups.length}<ChevronDown/></button>}
     <p className="my-6 text-center text-xs text-stone-500">Illustrations represent dish types. Prices and menu labels come from the challenge dataset.</p>
   </section>
-  <aside className={mobile?"mobile":""}>
+  <aside aria-label="Genie chat" className={(mobile?"mobile ":"")+(large?"expandedChat":"")}>
     <div className="row chatHead"><div className="flex gap-3 items-center"><div className="avatar"><Logo small/></div><div><h3>Ask Genie</h3><small>{s.model?"Gemini + LangGraph":"LangGraph · Offline mode"}</small></div></div>
-     <div className="flex"><button aria-label="Reset chat" title="Reset chat and chat limits" onClick={resetChat}><RefreshCw/></button><button aria-label="Close chat" className="hideChat" onClick={()=>B(false)}><X/></button></div>
+     <div className="flex"><button aria-label={large?"Shrink chat":"Expand chat"} onClick={()=>enlarge(!large)}>{large?<Minimize2/>:<Maximize2/>}</button>
+     <button aria-label="Reset chat" title="New conversation · clears temporary limits and messages" disabled={busy} onClick={resetChat}><RefreshCw/></button><button aria-label="Close chat" className="hideChat" onClick={()=>{enlarge(false);B(false)}}><X/></button></div>
+    </div>
+    <div className="chatLimits">
+     <div className="row"><button onClick={resetChat} disabled={busy}>New chat</button><button aria-label="Edit saved preferences" onClick={prefs}>Preferences</button>
+     <button disabled={busy||!Object.keys(s.extra).length} onClick={()=>run("reset_filters")}>Reset filters</button></div>
+     {stickyLimits.length>0&&<div>{stickyLimits.join(" · ")}</div>}
+     {limit.budget!=null&&<b>{money(limit.budget-s.quote.total)} remaining</b>}
+     {limit.unverified_restriction&&<b>Ordering paused · unverified restriction</b>}
     </div>
     <div className="messages" ref={messages} aria-live="polite">
       {chat.map((m,i)=><div className={m.user?"user":"genie"} key={i}>
-        <div className="bubble">{m.text}</div>{m.mode&&<small>{m.mode} {m.trace?.length?"· "+m.trace.join(" → "):""}</small>}
+        <div className="bubble">{m.text}</div>
         {!!m.plans?.length&&<MealPlans key={m.plans[0].id} plans={m.plans} send={send} openMenu={openMenu} busy={busy}
-          active={i===chat.length-1&&!count&&s.quote.version===m.plans[0].version}/>}
+          active={!count&&chat.at(-1)?.memory?.plan_ids?.[0]===m.plans[0].id&&s.quote.version===m.plans[0].version}/>}
         {m.picks&&byRestaurant(m.picks).map(g=><section className="chatVenue" key={g.id} data-restaurant={g.id}>
           <button className="menuLink" onClick={()=>openMenu(g.id)}>{g.name}<ChevronRight/></button>
           {g.dishes.map(d=><div className="pick" key={d.id} data-dish={d.id}>
-          <button className="text-left" onClick={()=>detail(d)}><strong>{m.picks.indexOf(d)+1}. {d.name}</strong><small>{money(d.price)} · {d.eta} min · {d.id}</small></button>
+          <button className="text-left" onClick={()=>detail(d)}><strong>{m.picks.indexOf(d)+1}. {d.name}</strong><small>{money(d.price)} · ★ {d.rating} · {d.eta} min · {d.id}</small>
+          <small>{d.veg_type}{d.jain_friendly?" · Jain friendly":""} · Spice {d.spice_level}/5</small>
+          <small>Allergens · {names(d.allergens)||"None listed, check first"}</small>
+          {m.memory?.limits?.budget!=null&&<small>{money(m.memory.limits.budget-d.price*(m.search?.quantity||1))} left at this quantity</small>}</button>
           {m.search?.replace_id?<button className="add" disabled={busy||i!==chat.length-1||s.quote.version!==m.search.version}
             onClick={()=>send("Replace "+m.search.replace_id+" with "+d.id)}>Replace</button>:controls(d,m.search?.quantity)}</div>)}
         </section>)}
       </div>)}
-      {thinking&&<div className="genie" role="status"><div className="bubble">Checking your request…</div></div>}
+      {thinking&&<div className="genie" role="status"><div className="bubble">{phase?"Still working on your request…":"Checking your preferences…"}</div></div>}
       {chat.length===1&&<><div className="try">TRY ASKING</div>{samples.map(x=><button className="suggest" disabled={busy} key={x} onClick={()=>send(x)}>{x}<ArrowUp/></button>)}</>}
     </div>
     <div className="chatFoot">
       {count>0&&<button className="solid wide mb-3" onClick={()=>M("Cart")}><ShoppingBag/>{count} in cart · {money(s.quote.total)}<ArrowRight/></button>}
       <form onSubmit={e=>{e.preventDefault();send(prompt)}}><input aria-label="Ask Genie" maxLength={400} placeholder="Ask Genie for a meal…" value={prompt} onChange={e=>T(e.target.value)}/><button aria-label="Send message" disabled={!prompt.trim()||busy}><ArrowUp/></button></form>
-      <button className="footlink" onClick={()=>M("My account")}><ShieldCheck/>View tool activity <ArrowRight/></button>
+      <button className="footlink" onClick={()=>M("Tool activity")}><ShieldCheck/>View tool activity <ArrowRight/></button>
     </div>
   </aside>
  </main>
@@ -285,6 +320,7 @@ function App(){
        <small>{o.id} · {o.address} · {o.city} · {money(o.total)} · {o.minutes} min</small>
        {o.items.map(i=><p key={i.id}>{i.qty} × {i.name}</p>)}
        {["Placed","Confirmed"].includes(o.status)&&<button className="textlink mt-3" onClick={()=>run("cancel_order",{order_id:o.id})}>Cancel order</button>}</div>)}</>}
+   {modal==="Tool activity"&&<Activity chat={chat}/>}
    {modal==="My account"&&<Connections s={s} chat={chat} logout={logout}/>}
    {alert}
  </Modal>:alert}

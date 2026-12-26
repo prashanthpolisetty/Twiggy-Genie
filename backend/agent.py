@@ -4,12 +4,14 @@ import asyncio
 import json
 import os
 import re
+import time
 from collections.abc import Callable
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from mcp.server.fastmcp.exceptions import ToolError
 
+from . import dialogue as dialog
 from .commerce import ALLERGENS, CUISINES, Rule, Shop
 from .constraints import DISHES, VENUE, exclusions, price_limit
 from .gemini import Gemini, Intent
@@ -25,7 +27,6 @@ from .language import (
     SET_LINE,
     SWAP,
     direct,
-    normalize,
     number,
 )
 from .tools import invoke
@@ -49,15 +50,28 @@ class Turn(TypedDict, total=False):
     search: dict
     action: str
     trace: list
+    request: dialog.Request
+    calls: list
+    start: float
+    focus: str | None
+    activity: dict
+    request_id: str | None
+    replay: bool
+    memory: dict
 
 
 async def understand(state):
     text = state["message"]
     intent = Intent()
     mode = "Offline parser"
-    normalized = normalize(text)
+    request = dialog.parse(text)
+    normalized = request.text
     if (
-        direct(normalized)
+        request.kind != "parse"
+        or direct(normalized)
+        or re.search(r"\b(?:one|1) person\b", normalized)
+        or normalized in {"anything cheaper", "order history", "plan a meal"}
+        or normalized in (*ORDINAL, "last")
         or normalized in DISHES
         or re.fullmatch(
             r"(?:(?:spicy|veg|vegetarian|jain) )*(?:veg|jain|lunch|dinner|dosa|biryani|thali|rice|paneer)"
@@ -75,6 +89,8 @@ async def understand(state):
         intent, mode = await provider.extract(KEY, MODEL, BACKUP, text)
     return {
         "mode": mode,
+        "request": request,
+        "calls": [],
         "intent": intent,
         "trace": [],
         "picks": [],
@@ -86,10 +102,27 @@ async def understand(state):
 async def decide(state):
     s = state["shop"]
     intent = state["intent"]
-    t = normalize(state["message"])
+    if state.get("request_id"):
+        # The account cart lock also serializes retries from other connections.
+        for past in reversed(s.convo["messages"]):
+            if past.get("request_id") == state["request_id"]:
+                return {
+                    "replay": True,
+                    "action": "replay",
+                    "answer": "That request was already processed. Your cart is unchanged.",
+                    "activity": {"intent": "replay", "status": "ignored", "calls": []},
+                    "memory": s.convo["messages"][-1].get("memory", {}),
+                }
+    req = state["request"]
+    t = req.text
     trace = []
     last = s.convo["messages"][-1] if s.convo["messages"] else {}
-    prior_meal = last.get("search", {}).get("meal")
+    mem = last.get("memory", {})
+    prior_meal = mem.get("meal") or last.get("search", {}).get("meal")
+    if s.cart:
+        prior_meal = None
+    if mem.get("plan_ids") and not last.get("plans"):
+        last = next((m for m in reversed(s.convo["messages"]) if m.get("plans")), last)
     resize = RESIZE.fullmatch(t) if prior_meal else None
     previous = (
         next(
@@ -106,7 +139,23 @@ async def decide(state):
 
     async def tool(name, **kwargs):
         trace.append(name)
-        return await invoke(s, name, **kwargs)
+        call = {
+            "tool": name,
+            "parameters": dialog.safe_args(kwargs),
+            "status": "blocked",
+        }
+        state["calls"].append(call)
+        start = time.perf_counter()
+        try:
+            result = await invoke(s, name, **kwargs)
+            call["status"] = "ok"
+            if "items" in result:
+                call["count"] = len(result["items"])
+            if "plans" in result:
+                call["count"] = len(result["plans"])
+            return result
+        finally:
+            call["ms"] = round((time.perf_counter() - start) * 1000, 1)
 
     def reply(text, picks=None, action="reply"):
         return {"answer": text, "picks": picks or [], "trace": trace, "action": action}
@@ -119,6 +168,8 @@ async def decide(state):
 
     def cart_line(arg):
         keys = sorted(s.cart)
+        if arg == "last" and keys:
+            return keys[-1]
         if arg.upper() in s.cart:
             return arg.upper()
         if arg in ORDINAL and ORDINAL[arg] < len(keys):
@@ -155,11 +206,58 @@ async def decide(state):
                 "Review your cart and delivery details. Only you can approve the order.",
                 action="review",
             )
+        if (
+            req.kind in ("compare", "details", "options")
+            and prior_meal
+            and mem.get("plan_ids")
+        ):
+            fresh = (await tool("plan_meal", request=prior_meal))["plans"]
+            if [p["id"] for p in fresh] != mem["plan_ids"]:
+                return reply(
+                    "Those plans have changed. Ask for new options.", action="blocked"
+                )
+            metric = "minutes" if re.search("fast|quick|time|soon", t) else "total"
+            best = min(p[metric] for p in fresh)
+            lines = [
+                f"{i}. {p['restaurant']} · ₹{p['total']} · {p['minutes']} min"
+                + (
+                    " · " + ("fastest" if metric == "minutes" else "lowest total")
+                    if p[metric] == best
+                    else ""
+                )
+                for i, p in enumerate(fresh, 1)
+            ]
+            return reply("\n".join(lines), action="info")
+        response = await dialog.handle(req, s, mem, tool, reply)
+        if response is not None:
+            return response
+        if t in (*ORDINAL, "last"):
+            if (
+                mem.get("pending") in ("remove", "quantity")
+                and mem.get("cart_version") != s.version
+            ):
+                return reply(
+                    "The cart changed. Which item do you mean now?", action="clarify"
+                )
+            if mem.get("pending") == "remove":
+                t = "remove " + t
+            if mem.get("pending") == "quantity":
+                t = f"set the {t} item to {mem['quantity']}"
+            if mem.get("pending") == "add":
+                t = "add " + t
+            if mem.get("pending") == "details":
+                return await dialog.handle(
+                    dialog.Request(kind="details", text=t, refs=(t,)),
+                    s,
+                    mem,
+                    tool,
+                    reply,
+                )
         selection = PICK_PLAN.fullmatch(t)
         if selection or (
             last.get("plans")
             and re.fullmatch(
-                r"(?:add|choose|select) (?:the )?(?:first|second|third)(?: one| plan| option)?",
+                r"(?:add|choose|select) (?:the )?(?:first|second|third|last)(?: one| plan| option)?",
                 t,
             )
         ):
@@ -167,7 +265,7 @@ async def decide(state):
             pos = (
                 int(selection[1]) - 1
                 if selection
-                else ORDINAL[re.search(r"first|second|third", t)[0]]
+                else dialog.index(re.search(r"first|second|third|last", t)[0], offered)
             )
             if (
                 not prior_meal
@@ -188,10 +286,13 @@ async def decide(state):
         if t in ("clear cart", "empty cart"):
             await tool("clear_cart")
             return reply("I emptied your cart.")
-        if t in ("my orders", "order status", "track my order"):
+        if t in ("my orders", "order history", "order status", "track my order"):
             orders = (await tool("list_orders"))["orders"]
             return reply(
-                "Latest order · " + orders[0]["status"]
+                "\n".join(
+                    f"{o['items'][0]['restaurant']} · ₹{o['total']} · {o['status']}"
+                    for o in orders[:5]
+                )
                 if orders
                 else "You have no orders yet."
             )
@@ -293,10 +394,20 @@ async def decide(state):
         if edit:
             key = cart_line(edit[1])
             if not key:
-                return ask_line()
+                return {
+                    **ask_line(),
+                    "memory": {
+                        "pending": "quantity" if s.cart else None,
+                        "quantity": number(edit[2]),
+                    },
+                }
             qty = number(edit[2])
             await tool("update_cart_item", dish_id=key, quantity=qty)
-            return reply(f"Updated {key} to {qty}." if qty else "Item removed.")
+            return reply(
+                f"Updated {key} to {qty}. Cart total ₹{s.quote()['total']}."
+                if qty
+                else "Item removed."
+            )
         m = None if resize else EDIT.fullmatch(t)
         if m:
             verb, arg = m.groups()
@@ -309,21 +420,71 @@ async def decide(state):
             if verb in ("make it", "make that", "quantity"):
                 qty = number(arg)
                 if len(s.cart) != 1 or qty is None:
-                    return ask_line()
+                    return {
+                        **ask_line(),
+                        "memory": {"pending": "quantity", "quantity": qty},
+                    }
                 await tool("update_cart_item", dish_id=next(iter(s.cart)), quantity=qty)
-                return reply(f"Quantity updated to {qty}." if qty else "Item removed.")
+                return reply(
+                    f"Quantity updated to {qty}. Cart total ₹{s.quote()['total']}."
+                    if qty
+                    else "Item removed."
+                )
             if number(arg) is not None:
                 return clarify()
             explicit = arg.startswith("d")
             if explicit:
                 key = arg.upper()
             else:
-                pos = ORDINAL.get(arg, 0)
-                if pos >= len(s.convo["picks"]) or (
-                    arg in ("it", "that") and len(s.convo["picks"]) != 1
+                ids = s.convo["picks"]
+                if arg in ("it", "that", "previous"):
+                    if mem.get("focus") in ids:
+                        key = mem["focus"]
+                    elif len(ids) == 1:
+                        key = ids[0]
+                    else:
+                        return {
+                            **reply(
+                                "Which option should I add? Say first, second or last.",
+                                action="clarify",
+                            ),
+                            "memory": {"pending": "add"},
+                        }
+                else:
+                    pos = dialog.index(arg, ids)
+                    if not 0 <= pos < len(ids):
+                        return clarify()
+                    key = ids[pos]
+                before = next(
+                    (
+                        d
+                        for m in reversed(s.convo["messages"])
+                        for d in m.get("picks", [])
+                        if d["id"] == key
+                    ),
+                    None,
+                )
+                current = s.dishes(ids=[key], lock=True)
+                if (
+                    not current
+                    or not before
+                    or any(
+                        current[0][k] != before.get(k)
+                        for k in (
+                            "name",
+                            "price",
+                            "restaurant_id",
+                            "allergens",
+                            "veg_type",
+                            "open",
+                            "eta",
+                        )
+                    )
                 ):
-                    return clarify()
-                key = s.convo["picks"][pos]
+                    return reply(
+                        "That option has changed. Ask for fresh suggestions.",
+                        action="blocked",
+                    )
             if previous.get("replace_id") and verb in ("choose", "select"):
                 if key not in s.convo["picks"]:
                     return clarify()
@@ -346,9 +507,14 @@ async def decide(state):
                 return clarify()
             count = 1 if explicit else previous.get("quantity", 1)
             await tool("add_to_cart", dish_id=key, quantity=count)
-            return reply(
-                f"Added {count} to your cart. You can change the quantity or ask to check out."
-            )
+            q = s.quote()
+            item = next(d for d in q["items"] if d["id"] == key)
+            return {
+                **reply(
+                    f"Added {count} × {item['name']} from {item['restaurant']}. Cart total ₹{q['total']}."
+                ),
+                "focus": key,
+            }
         if t in ("something nice", "something", "hello", "hi"):
             return clarify()
         x = dict(s.p["extra"])
@@ -363,6 +529,8 @@ async def decide(state):
             diets.add("veg")
         elif re.search(r"\bnon[ -]?veg(?:etarian)?\b", t) or intent.diet == "nonveg":
             diets.add("meat_only")
+        if re.search(r"\beggetarian\b", t):
+            diets.add("egg")
         if intent.diet in ("veg", "egg", "jain"):
             diets.add(intent.diet)
         if diets:
@@ -387,7 +555,12 @@ async def decide(state):
         if ceiling is None:
             ceiling = intent.budget
         if ceiling is not None:
-            x["budget"] = max(0, min(ceiling, x.get("budget", ceiling)))
+            x["budget"] = max(
+                0,
+                ceiling
+                if dialog.PRICE_CHANGE.search(t) and price_limit(t) is not None
+                else min(ceiling, x.get("budget", ceiling)),
+            )
         eta = int(minutes[1]) if minutes else intent.minutes
         if eta is not None:
             x["minutes"] = min(eta, x.get("minutes", eta))
@@ -418,6 +591,16 @@ async def decide(state):
             ),
             "" if restaurant else intent.cuisine,
         )
+        if req.kind == "venues":
+            venues = (await tool("search_restaurants", cuisine=cuisine))["items"][:5]
+            return reply(
+                "\n".join(
+                    f"{v['name']} ({v['id']}) · {v['cuisine']} · {v['rating']}/5"
+                    for v in venues
+                )
+                or "No matching open restaurants.",
+                action="restaurants",
+            )
         dish = next(
             (
                 name
@@ -474,7 +657,16 @@ async def decide(state):
                 )
             )
         )
-        if guests == 1 and not prior_meal:
+        if prior_meal and cuisine and not dish and not restaurant:
+            refine = True
+        if guests == 1:
+            if prior_meal and not (dish or cuisine or restaurant):
+                dish = prior_meal.get("query", "")
+                cuisine = prior_meal.get("cuisine", "")
+                restaurant = prior_meal.get("restaurant_id", "")
+                spicy = spicy or prior_meal.get("spicy", False)
+            prior_meal = None
+            refine = False
             guests = None
             count = 1
         if guests is None and refine:
@@ -533,7 +725,8 @@ async def decide(state):
             previous
             and not (dish or cuisine or restaurant)
             and (
-                ceiling is not None
+                req.kind == "alternatives"
+                or ceiling is not None
                 or eta is not None
                 or labels
                 or sort_by != "recommended"
@@ -553,11 +746,19 @@ async def decide(state):
             return reply("Choose a quantity between 1 and 99.", action="blocked")
         if not any(
             [
+                req.kind == "alternatives" and previous,
                 dish,
                 cuisine,
                 restaurant,
                 spicy,
-                x,
+                ceiling is not None
+                or eta is not None
+                or labels
+                or intent.diet != "any",
+                re.search(
+                    r"\b(?:veg|vegetarian|nonveg|jain|eggetarian|food|non-veg|breakfast)\b",
+                    t,
+                ),
                 "lunch" in t,
                 "dinner" in t,
                 sort_by != "recommended",
@@ -577,7 +778,30 @@ async def decide(state):
                 m["picks"] for m in reversed(s.convo["messages"]) if m.get("picks")
             )
             search["max_price"] = prior[0]["price"] - 1
-        items = (await tool("search_dishes", **search))["items"][:3]
+        skip = set()
+        if req.kind == "alternatives":
+            ids = s.convo["picks"]
+            if not ids:
+                return clarify()
+            reference = s.dishes(
+                ids=[mem.get("focus") if mem.get("focus") in ids else ids[0]]
+            )
+            if not reference:
+                return clarify()
+            if "same restaurant" in t:
+                search.update(
+                    restaurant_id=reference[0]["restaurant_id"], query="", cuisine=""
+                )
+                dish = ""
+            if "less spicy" in t or "milder" in t:
+                search.update(spicy=False, max_spice=reference[0]["spice_level"] - 1)
+            if "within my budget" not in t:
+                skip = set(ids)
+        items = [
+            d
+            for d in (await tool("search_dishes", **search))["items"]
+            if d["id"] not in skip
+        ][:3]
         if dish:
             items = [
                 item
@@ -606,6 +830,13 @@ async def decide(state):
                 if conflict
                 else ("No eligible match in " + s.p["city"] + ". ")
             )
+            limits = s.limits()
+            if limits["budget"] is not None:
+                reason += (
+                    f"Your total limit is ₹{limits['budget']} for {count} portion(s). "
+                )
+            if limits["minutes"] is not None:
+                reason += f"Delivery must fit {limits['minutes']} min. "
             return reply(
                 reason
                 + "I kept your restrictions. Would you like another dish or cuisine?",
@@ -615,9 +846,8 @@ async def decide(state):
         for item in items:
             groups.setdefault(item["restaurant_id"], []).append(item)
         items = [i for group in groups.values() for i in group]
-        message = (
-            f"I found {len(items)} options in {s.p['city']}. Prices are per portion."
-        )
+        best = items[0]
+        message = f"{best['restaurant']} · {best['name']} leads with {dialog.advice(best, s.limits(), count)}. Prices are per portion."
         if sort_by == "price":
             message += " Lowest price first."
         elif sort_by == "eta":
@@ -631,15 +861,26 @@ async def decide(state):
             "search": search,
         }
     except (Rule, ToolError) as error:
-        return reply(str(error).split(": ", 1)[-1], action="blocked")
+        message = str(error).split(": ", 1)[-1]
+        if "exceeds your" in message and state["calls"]:
+            q = state["calls"][-1]["parameters"].get("quantity")
+            if q is not None:
+                message = f"With quantity {q}, the cart total of " + message
+        return reply(message, action="blocked")
 
 
 def remember(state):
+    if state.get("replay"):
+        return {}
     s = state["shop"]
+    memory, activity, keys = dialog.snapshot(state)
     messages = s.convo["messages"] + [
         {"user": True, "text": state["message"]},
         {
             "text": state["answer"],
+            "activity": activity,
+            "request_id": state.get("request_id"),
+            "memory": memory,
             "picks": state["picks"],
             "plans": state["plans"],
             "trace": state["trace"],
@@ -647,15 +888,12 @@ def remember(state):
             "search": state.get("search", {}),
         },
     ]
-    keys = [d["id"] for d in state["picks"]]
-    if not keys and state["action"] in ("reply", "blocked"):
-        keys = s.convo["picks"]
     s.sql(
         """update conversations set messages=cast(:m as jsonb),picks=cast(:p as jsonb) where owner=:uid""",
         m=json.dumps(messages[-40:]),
         p=json.dumps(keys),
     )
-    return {}
+    return {"activity": activity, "memory": memory}
 
 
 graph = StateGraph(Turn)
@@ -669,12 +907,28 @@ graph.add_edge("remember", END)
 assistant = graph.compile()
 
 
-def chat(open_shop, message, plan_id=None):
+def chat(open_shop, message, plan_id=None, request_id=None):
     state = asyncio.run(
         assistant.ainvoke(
-            {"open_shop": open_shop, "message": message, "plan_id": plan_id}
+            {
+                "open_shop": open_shop,
+                "message": message,
+                "plan_id": plan_id,
+                "request_id": request_id,
+                "start": time.perf_counter(),
+            }
         )
     )
     return {
-        k: state[k] for k in ("answer", "action", "mode", "picks", "plans", "trace")
+        k: state[k]
+        for k in (
+            "answer",
+            "action",
+            "mode",
+            "picks",
+            "plans",
+            "trace",
+            "activity",
+            "memory",
+        )
     }

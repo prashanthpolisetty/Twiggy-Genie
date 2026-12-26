@@ -626,3 +626,61 @@ def test_gemini_group_intent_and_price_changes(clients, monkeypatch):
             add_plan(shop, request, choice["id"])
         assert not shop.cart
         db.rollback()
+
+
+def test_chat_retry_and_filters(clients):
+    a, b, *_ = clients
+    request = {"text": "add D1511", "request_id": str(uuid4())}
+    with ThreadPoolExecutor(2) as pool:
+        replies = list(
+            pool.map(lambda _: a.post(api + "/chat", json=request).json(), range(2))
+        )
+    assert sorted(r["action"] for r in replies) == ["replay", "reply"]
+    assert a.get(api + "/cart").json()["cart"] == {"D1511": 1}
+    assert b.post(api + "/chat", json=request).json()["action"] == "reply"
+    chat_turn(a, "no peanuts")
+    history = a.get(api + "/state").json()["messages"]
+    assert a.delete(api + "/chat/filters").is_success
+    state = a.get(api + "/state").json()
+    assert state["messages"][: len(history)] == history
+    assert not state["extra"] and state["limits"]["diets"] == ["veg"]
+    assert state["quote"]["cart"] == {"D1511": 1}
+    assert a.delete(api + "/chat").is_success
+    assert not a.get(api + "/state").json()["messages"]
+
+
+def test_activity_guard_and_mixed_clarification(clients):
+    a, *_ = clients
+    a.put(api + "/profile", json=profile("Hyderabad", "any", None)).raise_for_status()
+    chat_turn(a, "dosa within ₹200")
+    chat_turn(a, "add the first item")
+    r = chat_turn(a, "Change the quantity to two.")
+    assert r["activity"]["status"] == "blocked"
+    assert r["activity"]["calls"][0]["parameters"]["quantity"] == 2
+    assert r["activity"]["total"] == 184
+    assert r["activity"]["calls"][0]["ms"] >= 0
+    assert (
+        chat_turn(a, "my email is somebody@example.test")["activity"]["request"]
+        == "[private request]"
+    )
+    chat_turn(a, "clear cart")
+    chat_turn(a, "my budget is 600")
+    chat_turn(a, "add D0827")
+    chat_turn(a, "add D0830")
+    assert chat_turn(a, "remove the dosa")["action"] == "clarify"
+    assert chat_turn(a, "second")["trace"] == ["remove_from_cart"]
+    assert a.get(api + "/cart").json()["cart"] == {"D0827": 1}
+
+
+def test_meal_comparison_preserves_selection(clients):
+    a, *_ = clients
+    a.put(api + "/profile", json=profile(budget=600)).raise_for_status()
+    chat_turn(a, "vegetarian dinner for three people within ₹600")
+    chat_turn(a, "actually make it two")
+    plans = chat_turn(a, "something South Indian")["plans"]
+    assert len(plans) >= 2
+    answer = chat_turn(a, "Which is the fastest?")
+    assert answer["activity"]["intent"] == "compare"
+    assert answer["memory"]["plan_ids"] == [p["id"] for p in plans]
+    assert chat_turn(a, "go with the second option")["trace"] == ["add_meal_to_cart"]
+    assert a.get(api + "/cart").json()["total"] == plans[1]["total"]

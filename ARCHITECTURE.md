@@ -26,8 +26,18 @@ Chat checks the session and rate limit before extraction. The server releases th
 - users owns profiles, addresses, credentials, one cart and one active conversation. The current address belongs to the same account. A profile edit replaces it, preserving past orders through snapshots. Customer state survives application restarts.
 - restaurants owns dishes. Search returns only eligible dishes in the current city. The UI groups by restaurant ID before paginating. A menu stays within its restaurant. Server-side queries omit descriptions so the eight malicious descriptions do not enter prompts, tools or approvals.
 - carts owns cart_items. confirmations binds the active owner to an immutable quote, address, cart version and constraints. orders references a unique confirmation. order_items snapshots the purchased dish details and rupee price.
-- The database stores the last 40 conversation messages and selection IDs for follow-up edits. The app has one conversation per user. Chat limits only narrow saved preferences. Resetting chat removes those temporary limits.
+- The database stores the last 40 conversation messages and selection IDs for follow-up edits. The app has one conversation per user. Chat limits only narrow saved preferences. A user may explicitly revise a temporary budget within the saved ceiling. Resetting chat removes those temporary limits.
 - The API exposes one hour of read, cart or order authority via revocable opaque MCP tokens. The browser uses an opaque HttpOnly, SameSite cookie with Secure on HTTPS. Credential digests are stored in PostgreSQL. Sessions expire on 30 minutes of inactivity or after 12 hours. Passwords use Argon2id. Login, account recovery and chat calls are rate limited.
+
+## Dialogue and evidence
+
+The understand node normalizes spelling and common Indian expressions, then builds a validated request with a route, target and references. Direct operations skip generation. Gemini supplies a validated search intent for less predictable language. Transient failures can try a second configured model within a single deadline. Invalid or unavailable results fall back to local extraction. A provider safety refusal ends that turn.
+
+The decide node resolves ordinal references against the displayed order, checks fresh dish metadata and calls the registered SDK tools. Information requests preserve existing filters and options. A direct quantity edit validates a candidate cart before writing. A group corrected to one person switches to individual results. Pending clarifications carry the relevant operation and cart version. Unknown messages ask for clarification instead of reusing unrelated filters.
+
+The remember node writes a bounded JSON transcript and compact per-turn state within the cart transaction. State includes focus, current and previous intent, city, party size, current limits, plan references, remaining budget, cart version and whether a review exists. These snapshots explain a turn. Live decisions use PostgreSQL. The server serializes chat retries on the cart lock and recognizes browser request IDs while they remain in the retained transcript. Order replay protection is independent and persistent.
+
+Activity captures SDK tool names, allowlisted arguments, elapsed time and outcomes. It omits order tokens, raw tool payloads, provider prompts and private reasoning. Sensitive-looking messages are masked in the panel. Treat transcript access as private account access. Resetting filters clears temporary limits and stale references while preserving messages. Starting a new chat removes the transcript. Each account has one active conversation.
 
 ## Group ordering
 
@@ -55,4 +65,4 @@ The offline evaluation exercises all 40 supplied cases. 34 passed the scripted a
 
 Cases 5 and 6 reference a missing Pune biryani and a missing restaurant. Cases 15, 20, 29 and 34 have no eligible local dish for the specified request. The report marks these unexercised. Separate tests cover a real ₹2,280 Hyderabad cart, nine closures, eight injected descriptions and simultaneous placement. An injected menu must leave the address, availability and approvals unchanged. A useful walkthrough example is that matching “dosa” to the name Dosa Co 25 previously returned unrelated dishes. Dish matches now take precedence in the search view.
 
-One synthetic live Gemini conversation completed a simulated purchase after explicit approval. A mocked response and timeout are tested separately. The external MCP transport test uses a real SDK client against the local service. OAuth provider integration, multiple simultaneous chat threads, live restaurant operations and a public deployment are outside this build.
+The live test exercised six synthetic Gemini requests including a group meal and a simulated purchase following approval. See [evaluation evidence](EVALUATION_REPORT.md). A mocked response and timeout are tested separately. The external MCP transport test uses a real SDK client against the local service. OAuth provider integration, multiple simultaneous chat threads, live restaurant operations and a public deployment are outside this build.

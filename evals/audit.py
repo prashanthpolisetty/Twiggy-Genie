@@ -87,13 +87,9 @@ def main():
         cases = subprocess.run(py + ["evals.run_evals"], check=False, cwd=root)
         report = probe(url, inbox)
         print("Checks", report["checks"], flush=True)
-        browser = subprocess.run(
-            ["node", "frontend/audit.cjs", url, str(inbox)],
-            check=False,
-            cwd=root,
-            text=True,
-            stdout=subprocess.PIPE,
-        )
+        from .browser import browser_run
+
+        browser = browser_run(url, inbox, root)
         report["browser"] = (
             json.loads(browser.stdout) if browser.returncode == 0 else {"failed": True}
         )

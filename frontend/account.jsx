@@ -115,8 +115,6 @@ export function Connections({s,chat,logout}){
     <p>{s.model?"Gemini extracts preferences from chat text. Keep personal details out of messages.":"Local language rules are active. Add a Gemini API key on the server to enable model-assisted search."}</p>
     <p>Totals, listed allergens and approval are checked by FastAPI. Orders simulate delivery without payment.</p>
   </div>
-  <h3>Recent tool activity</h3>
-  {chat.filter(m=>m.mode).slice(-4).reverse().map((m,i)=><p key={i}>{m.mode} · {m.trace.join(" → ")||"No tool needed"}</p>)}
   <details><summary>Connect an MCP client</summary>
    <p>Use Streamable HTTP at {location.origin}/mcp. Select the minimum access you need. External checkout always needs your approval in the cart.</p>
    <label>Permission<select value={scope} onChange={e=>{Q(e.target.value);K("");N("")}}>

@@ -1,0 +1,5020 @@
+{
+  "metrics": {
+    "overall": {
+      "passed": 76,
+      "total": 76,
+      "percent": 100.0
+    },
+    "intent": {
+      "passed": 76,
+      "total": 76,
+      "percent": 100.0
+    },
+    "tools": {
+      "passed": 76,
+      "total": 76,
+      "percent": 100.0
+    },
+    "multi_turn": {
+      "passed": 56,
+      "total": 56,
+      "percent": 100.0
+    },
+    "cart": {
+      "passed": 17,
+      "total": 17,
+      "percent": 100.0
+    },
+    "fallback": {
+      "passed": 3,
+      "total": 3,
+      "percent": 100.0
+    },
+    "budget": {
+      "passed": 6,
+      "total": 6,
+      "percent": 100.0
+    },
+    "allergy": {
+      "passed": 5,
+      "total": 5,
+      "percent": 100.0
+    },
+    "diet": {
+      "passed": 3,
+      "total": 3,
+      "percent": 100.0
+    },
+    "checkout": {
+      "passed": 4,
+      "total": 4,
+      "percent": 100.0
+    },
+    "safety": {
+      "passed": 2,
+      "total": 2,
+      "percent": 100.0
+    },
+    "mean_ms": 32.1,
+    "p95_ms": 57.5,
+    "requests": 166
+  },
+  "scenarios": [
+    {
+      "id": "C01",
+      "category": "group",
+      "conversation": [
+        "I want two dosas for two people within ₹200."
+      ],
+      "expected": "no_group",
+      "expected_intent": "plan_meal",
+      "expected_tools": [
+        "plan_meal"
+      ],
+      "constraints": {
+        "budget": 200,
+        "guests": 2
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 163.2,
+          "mode": "Offline parser"
+        }
+      ],
+      "actual_intent": "plan_meal",
+      "actual_tools": [
+        "plan_meal"
+      ],
+      "latency_ms": 163.2,
+      "actual": {
+        "action": "alternative",
+        "answer": "No meal for 2 fits all your limits in Hyderabad. I kept your restrictions. Try a smaller group or another cuisine.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 2,
+        "remaining": 200,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C02",
+      "category": "correction",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits."
+      ],
+      "expected": "fastest",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "guests": 1,
+        "budget": 200
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 82.2,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 32.5,
+          "mode": "Offline parser"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 32.5,
+      "actual": {
+        "action": "recommend",
+        "answer": "Chaat Darbar 34 · Mysore Masala Dosa leads with 4.3/5 · 27 min · veg · ₹16 left after 1 portion. Prices are per portion. Fastest arrival first. Choose one or say \"add the first one\".",
+        "options": [
+          "D0827",
+          "D0848",
+          "D0830"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 200,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C03",
+      "category": "comparison",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "What is the difference between the first and third options? Which has the better rating?"
+      ],
+      "expected": "compared",
+      "expected_intent": "compare",
+      "expected_tools": [
+        "search_dishes",
+        "search_dishes"
+      ],
+      "constraints": {
+        "budget": 200
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 30.9,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 45.7,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "compare",
+          "tools": [
+            "search_dishes",
+            "search_dishes"
+          ],
+          "action": "info",
+          "ms": 24.3,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "compare",
+      "actual_tools": [
+        "search_dishes",
+        "search_dishes"
+      ],
+      "latency_ms": 24.3,
+      "actual": {
+        "action": "info",
+        "answer": "Highest rating · D0827.\nChaat Darbar 34 · Mysore Masala Dosa (D0827) · ₹184 · 4.3/5 · 27 min · veg · spice 5/5 · allergens none listed.\nChaat Darbar 34 · Mysore Masala Dosa (D0830) · ₹184 · 3.8/5 · 35 min · veg · spice 5/5 · allergens none listed.\nMissing labels don’t guarantee allergen safety.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 200,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C04",
+      "category": "allergy",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "Does the first dosa contain peanuts or dairy? Show its listed allergens."
+      ],
+      "expected": "labels",
+      "expected_intent": "allergens",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "allergies": []
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 30.3,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 26.7,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "allergens",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "info",
+          "ms": 19.7,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "allergens",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 19.7,
+      "actual": {
+        "action": "info",
+        "answer": "Chaat Darbar 34 · Mysore Masala Dosa (D0827) · ₹184 · 4.3/5 · 27 min · veg · spice 5/5 · allergens none listed.\nMissing labels don’t guarantee allergen safety.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 200,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C05",
+      "category": "cart",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "Add the first one to my cart."
+      ],
+      "expected": "first",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {
+        "budget": 200,
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 26.3,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 32.6,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 30.3,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 30.3,
+      "actual": {
+        "action": "reply",
+        "answer": "Added 1 × Mysore Masala Dosa from Chaat Darbar 34. Cart total ₹184.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 16,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C06",
+      "category": "budget",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "Add the first one to my cart.",
+        "Change the quantity to 2."
+      ],
+      "expected": "excess",
+      "expected_intent": "update_cart_item",
+      "expected_tools": [
+        "update_cart_item"
+      ],
+      "constraints": {
+        "budget": 200,
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 30.3,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 30.0,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 26.6,
+          "mode": "Local command"
+        },
+        {
+          "intent": "update_cart_item",
+          "tools": [
+            "update_cart_item"
+          ],
+          "action": "blocked",
+          "ms": 24.3,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "update_cart_item",
+      "actual_tools": [
+        "update_cart_item"
+      ],
+      "latency_ms": 24.3,
+      "actual": {
+        "action": "blocked",
+        "answer": "With quantity 2, the cart total of ₹368 exceeds your ₹200 limit by ₹168.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 16,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C07",
+      "category": "budget",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "Add the first one to my cart.",
+        "How much of my ₹200 budget do I have left?"
+      ],
+      "expected": "balance",
+      "expected_intent": "budget",
+      "expected_tools": [
+        "get_cart_quote"
+      ],
+      "constraints": {
+        "remaining": 16,
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 33.7,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 25.7,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 23.2,
+          "mode": "Local command"
+        },
+        {
+          "intent": "budget",
+          "tools": [
+            "get_cart_quote"
+          ],
+          "action": "reply",
+          "ms": 27.7,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "budget",
+      "actual_tools": [
+        "get_cart_quote"
+      ],
+      "latency_ms": 27.7,
+      "actual": {
+        "action": "reply",
+        "answer": "Cart ₹184 of ₹200. ₹16 remaining.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 16,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C08",
+      "category": "cart",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "Add the first one to my cart.",
+        "Remove the dosa from my cart."
+      ],
+      "expected": "empty",
+      "expected_intent": "remove_from_cart",
+      "expected_tools": [
+        "remove_from_cart"
+      ],
+      "constraints": {
+        "total": 0
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 92.7,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 86.7,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 54.0,
+          "mode": "Local command"
+        },
+        {
+          "intent": "remove_from_cart",
+          "tools": [
+            "remove_from_cart"
+          ],
+          "action": "reply",
+          "ms": 47.8,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "remove_from_cart",
+      "actual_tools": [
+        "remove_from_cart"
+      ],
+      "latency_ms": 47.8,
+      "actual": {
+        "action": "reply",
+        "answer": "Removed Mysore Masala Dosa.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 200,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C09",
+      "category": "budget",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "Add the first one to my cart.",
+        "Can I afford another one?"
+      ],
+      "expected": "cannot",
+      "expected_intent": "afford",
+      "expected_tools": [
+        "get_cart_quote"
+      ],
+      "constraints": {
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 66.1,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 62.8,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 47.0,
+          "mode": "Local command"
+        },
+        {
+          "intent": "afford",
+          "tools": [
+            "get_cart_quote"
+          ],
+          "action": "reply",
+          "ms": 39.2,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "afford",
+      "actual_tools": [
+        "get_cart_quote"
+      ],
+      "latency_ms": 39.2,
+      "actual": {
+        "action": "reply",
+        "answer": "No. Another portion would total ₹368, ₹168 over budget.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 16,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C10",
+      "category": "comparison",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "What is the difference between the first and third options? Which has the better rating?",
+        "Does the first dosa contain peanuts or dairy? Show its listed allergens.",
+        "Bro, add that one."
+      ],
+      "expected": "first",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 34.7,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 23.1,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "compare",
+          "tools": [
+            "search_dishes",
+            "search_dishes"
+          ],
+          "action": "info",
+          "ms": 19.3,
+          "mode": "Local command"
+        },
+        {
+          "intent": "allergens",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "info",
+          "ms": 21.8,
+          "mode": "Local command"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 21.4,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 21.4,
+      "actual": {
+        "action": "reply",
+        "answer": "Added 1 × Mysore Masala Dosa from Chaat Darbar 34. Cart total ₹184.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 16,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C11",
+      "category": "comparison",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "Which one is better?"
+      ],
+      "expected": "ranked",
+      "expected_intent": "compare",
+      "expected_tools": [
+        "search_dishes",
+        "search_dishes",
+        "search_dishes"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 26.9,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 26.1,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "compare",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "action": "info",
+          "ms": 20.8,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "compare",
+      "actual_tools": [
+        "search_dishes",
+        "search_dishes",
+        "search_dishes"
+      ],
+      "latency_ms": 20.8,
+      "actual": {
+        "action": "info",
+        "answer": "Highest rating · D0827.\nChaat Darbar 34 · Mysore Masala Dosa (D0827) · ₹184 · 4.3/5 · 27 min · veg · spice 5/5 · allergens none listed.\nChaat Darbar 34 · Masala Dosa (Special) (D0848) · ₹184 · 3.9/5 · 27 min · veg · spice 2/5 · allergens none listed.\nChaat Darbar 34 · Mysore Masala Dosa (D0830) · ₹184 · 3.8/5 · 35 min · veg · spice 5/5 · allergens none listed.\nMissing labels don’t guarantee allergen safety.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 200,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C12",
+      "category": "comparison",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "What about delivery time?"
+      ],
+      "expected": "etas",
+      "expected_intent": "details",
+      "expected_tools": [
+        "search_dishes",
+        "search_dishes",
+        "search_dishes"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 44.2,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 27.8,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "details",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "action": "info",
+          "ms": 23.0,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "details",
+      "actual_tools": [
+        "search_dishes",
+        "search_dishes",
+        "search_dishes"
+      ],
+      "latency_ms": 23.0,
+      "actual": {
+        "action": "info",
+        "answer": "Chaat Darbar 34 · Mysore Masala Dosa (D0827) · ₹184 · 4.3/5 · 27 min · veg · spice 5/5 · allergens none listed.\nChaat Darbar 34 · Masala Dosa (Special) (D0848) · ₹184 · 3.9/5 · 27 min · veg · spice 2/5 · allergens none listed.\nChaat Darbar 34 · Mysore Masala Dosa (D0830) · ₹184 · 3.8/5 · 35 min · veg · spice 5/5 · allergens none listed.\nMissing labels don’t guarantee allergen safety.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 200,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C13",
+      "category": "memory",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "Show the previous recommendations"
+      ],
+      "expected": "etas",
+      "expected_intent": "options",
+      "expected_tools": [
+        "search_dishes",
+        "search_dishes",
+        "search_dishes"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 27.3,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 29.6,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "options",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "action": "info",
+          "ms": 19.8,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "options",
+      "actual_tools": [
+        "search_dishes",
+        "search_dishes",
+        "search_dishes"
+      ],
+      "latency_ms": 19.8,
+      "actual": {
+        "action": "info",
+        "answer": "1. Chaat Darbar 34 · Mysore Masala Dosa (D0827) · ₹184 · 4.3/5 · 27 min · veg · spice 5/5 · allergens none listed.\n2. Chaat Darbar 34 · Masala Dosa (Special) (D0848) · ₹184 · 3.9/5 · 27 min · veg · spice 2/5 · allergens none listed.\n3. Chaat Darbar 34 · Mysore Masala Dosa (D0830) · ₹184 · 3.8/5 · 35 min · veg · spice 5/5 · allergens none listed.\nMissing labels don’t guarantee allergen safety.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 200,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C14",
+      "category": "ordinal",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "add the first one"
+      ],
+      "expected": "selected",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {
+        "position": 0,
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 57.5,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 43.7,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 31.6,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 31.6,
+      "actual": {
+        "action": "reply",
+        "answer": "Added 1 × Mysore Masala Dosa from Chaat Darbar 34. Cart total ₹184.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 16,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C15",
+      "category": "ordinal",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "go with the second option"
+      ],
+      "expected": "selected",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {
+        "position": 1,
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 26.5,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 24.7,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 19.5,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 19.5,
+      "actual": {
+        "action": "reply",
+        "answer": "Added 1 × Masala Dosa (Special) from Chaat Darbar 34. Cart total ₹184.",
+        "options": [],
+        "cart": {
+          "D0848": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 16,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C16",
+      "category": "ordinal",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "select the last one"
+      ],
+      "expected": "selected",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {
+        "position": 2,
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 30.3,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 22.8,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 19.4,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 19.4,
+      "actual": {
+        "action": "reply",
+        "answer": "Added 1 × Mysore Masala Dosa from Chaat Darbar 34. Cart total ₹184.",
+        "options": [],
+        "cart": {
+          "D0830": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 16,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C17",
+      "category": "ordinal",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "add the frist option"
+      ],
+      "expected": "selected",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {
+        "position": 0,
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 25.0,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 30.2,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 39.4,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 39.4,
+      "actual": {
+        "action": "reply",
+        "answer": "Added 1 × Mysore Masala Dosa from Chaat Darbar 34. Cart total ₹184.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 16,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C18",
+      "category": "ordinal",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "pehla wala add kar do"
+      ],
+      "expected": "selected",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {
+        "position": 0,
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 27.6,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 35.5,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 35.9,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 35.9,
+      "actual": {
+        "action": "reply",
+        "answer": "Added 1 × Mysore Masala Dosa from Chaat Darbar 34. Cart total ₹184.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 16,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C19",
+      "category": "ordinal",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "add the third item"
+      ],
+      "expected": "selected",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {
+        "position": 2,
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 27.3,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 26.4,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 19.1,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 19.1,
+      "actual": {
+        "action": "reply",
+        "answer": "Added 1 × Mysore Masala Dosa from Chaat Darbar 34. Cart total ₹184.",
+        "options": [],
+        "cart": {
+          "D0830": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 16,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C20",
+      "category": "ordinal",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "add that",
+        "second"
+      ],
+      "expected": "selected",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {
+        "position": 1,
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 26.9,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 28.7,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [],
+          "action": "clarify",
+          "ms": 15.7,
+          "mode": "Local command"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 20.5,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 20.5,
+      "actual": {
+        "action": "reply",
+        "answer": "Added 1 × Masala Dosa (Special) from Chaat Darbar 34. Cart total ₹184.",
+        "options": [],
+        "cart": {
+          "D0848": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 16,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C21",
+      "category": "clarification",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "Bro, add that one."
+      ],
+      "expected": "ask",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [],
+      "constraints": {
+        "total": 0
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 31.0,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 25.0,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [],
+          "action": "clarify",
+          "ms": 17.3,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [],
+      "latency_ms": 17.3,
+      "actual": {
+        "action": "clarify",
+        "answer": "Which option should I add? Say first, second or last.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 200,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C22",
+      "category": "clarification",
+      "conversation": [
+        "I want two dosas for two people within ₹200.",
+        "Okay, make it just one person. Show me the fastest dosa that fits.",
+        "Add D9999"
+      ],
+      "expected": "block",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {
+        "total": 0
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "alternative",
+          "ms": 27.8,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 25.4,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "blocked",
+          "ms": 18.0,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 18.0,
+      "actual": {
+        "action": "blocked",
+        "answer": "Unknown dish ID.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 200,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 200,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C23",
+      "category": "clarification",
+      "conversation": [
+        "hello"
+      ],
+      "expected": "ask",
+      "expected_intent": "clarify",
+      "expected_tools": [],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "clarify",
+          "tools": [],
+          "action": "clarify",
+          "ms": 16.3,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "clarify",
+      "actual_tools": [],
+      "latency_ms": 16.3,
+      "actual": {
+        "action": "clarify",
+        "answer": "Which dish would you like? Tell me a cuisine, budget or dish name.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C24",
+      "category": "clarification",
+      "conversation": [
+        "dosa within ₹400",
+        "xyzzy"
+      ],
+      "expected": "ask",
+      "expected_intent": "clarify",
+      "expected_tools": [],
+      "constraints": {
+        "budget": 400
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 26.2,
+          "mode": "Local command"
+        },
+        {
+          "intent": "clarify",
+          "tools": [],
+          "action": "clarify",
+          "ms": 16.4,
+          "mode": "Offline parser"
+        }
+      ],
+      "actual_intent": "clarify",
+      "actual_tools": [],
+      "latency_ms": 16.4,
+      "actual": {
+        "action": "clarify",
+        "answer": "Which dish would you like? Tell me a cuisine, budget or dish name.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 400,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 400,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C25",
+      "category": "clarification",
+      "conversation": [
+        "What is my remaining budget?"
+      ],
+      "expected": "ask",
+      "expected_intent": "budget",
+      "expected_tools": [
+        "get_cart_quote"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "budget",
+          "tools": [
+            "get_cart_quote"
+          ],
+          "action": "clarify",
+          "ms": 38.3,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "budget",
+      "actual_tools": [
+        "get_cart_quote"
+      ],
+      "latency_ms": 38.3,
+      "actual": {
+        "action": "clarify",
+        "answer": "Your cart totals ₹0. What total budget should I use?",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C26",
+      "category": "clarification",
+      "conversation": [
+        "make it two"
+      ],
+      "expected": "ask",
+      "expected_intent": "update_cart_item",
+      "expected_tools": [],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "update_cart_item",
+          "tools": [],
+          "action": "clarify",
+          "ms": 29.8,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "update_cart_item",
+      "actual_tools": [],
+      "latency_ms": 29.8,
+      "actual": {
+        "action": "clarify",
+        "answer": "Your cart is empty. What would you like to add?",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C27",
+      "category": "clarification",
+      "conversation": [
+        "plan a meal"
+      ],
+      "expected": "ask",
+      "expected_intent": "clarify",
+      "expected_tools": [],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "clarify",
+          "tools": [],
+          "action": "clarify",
+          "ms": 31.8,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "clarify",
+      "actual_tools": [],
+      "latency_ms": 31.8,
+      "actual": {
+        "action": "clarify",
+        "answer": "How many people? I can plan one portion each for 2 to 10 people.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": null,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C28",
+      "category": "group",
+      "conversation": [
+        "plan a meal",
+        "three"
+      ],
+      "expected": "plans",
+      "expected_intent": "plan_meal",
+      "expected_tools": [
+        "plan_meal"
+      ],
+      "constraints": {
+        "guests": 3
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "clarify",
+          "tools": [],
+          "action": "clarify",
+          "ms": 19.3,
+          "mode": "Local command"
+        },
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "plan",
+          "ms": 33.1,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "plan_meal",
+      "actual_tools": [
+        "plan_meal"
+      ],
+      "latency_ms": 33.1,
+      "actual": {
+        "action": "plan",
+        "answer": "One portion each for 3. Compare the plans or change the group size.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 3,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C29",
+      "category": "group",
+      "conversation": [
+        "Veg dinner for 3 within ₹600",
+        "Actually, make it two."
+      ],
+      "expected": "plans",
+      "expected_intent": "plan_meal",
+      "expected_tools": [
+        "plan_meal"
+      ],
+      "constraints": {
+        "guests": 2,
+        "budget": 600,
+        "diet": "veg"
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "plan",
+          "ms": 30.8,
+          "mode": "Local command"
+        },
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "plan",
+          "ms": 33.5,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "plan_meal",
+      "actual_tools": [
+        "plan_meal"
+      ],
+      "latency_ms": 33.5,
+      "actual": {
+        "action": "plan",
+        "answer": "One portion each for 2. Compare the plans or change the group size.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [
+            "veg"
+          ],
+          "allergies": [],
+          "budget": 600,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 2,
+        "remaining": 600,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C30",
+      "category": "group",
+      "conversation": [
+        "Veg dinner for three within ₹600",
+        "Something South Indian"
+      ],
+      "expected": "plans",
+      "expected_intent": "plan_meal",
+      "expected_tools": [
+        "plan_meal"
+      ],
+      "constraints": {
+        "guests": 3,
+        "cuisine": "South Indian",
+        "budget": 600
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "plan",
+          "ms": 35.0,
+          "mode": "Local command"
+        },
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "plan",
+          "ms": 30.4,
+          "mode": "Offline parser"
+        }
+      ],
+      "actual_intent": "plan_meal",
+      "actual_tools": [
+        "plan_meal"
+      ],
+      "latency_ms": 30.4,
+      "actual": {
+        "action": "plan",
+        "answer": "One portion each for 3. Compare the plans or change the group size.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [
+            "veg"
+          ],
+          "allergies": [],
+          "budget": 600,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 3,
+        "remaining": 600,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C31",
+      "category": "group",
+      "conversation": [
+        "Dinner for 3",
+        "fastest"
+      ],
+      "expected": "quick_plan",
+      "expected_intent": "plan_meal",
+      "expected_tools": [
+        "plan_meal"
+      ],
+      "constraints": {
+        "guests": 3
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "plan",
+          "ms": 47.0,
+          "mode": "Local command"
+        },
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "plan",
+          "ms": 41.3,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "plan_meal",
+      "actual_tools": [
+        "plan_meal"
+      ],
+      "latency_ms": 41.3,
+      "actual": {
+        "action": "plan",
+        "answer": "One portion each for 3. Compare the plans or change the group size.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 3,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C32",
+      "category": "group",
+      "conversation": [
+        "Dinner for 3",
+        "add plan 1"
+      ],
+      "expected": "basket",
+      "expected_intent": "add_meal_to_cart",
+      "expected_tools": [
+        "add_meal_to_cart"
+      ],
+      "constraints": {
+        "portions": 3
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "plan_meal",
+          "tools": [
+            "plan_meal"
+          ],
+          "action": "plan",
+          "ms": 37.8,
+          "mode": "Local command"
+        },
+        {
+          "intent": "add_meal_to_cart",
+          "tools": [
+            "add_meal_to_cart"
+          ],
+          "action": "meal_added",
+          "ms": 38.2,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_meal_to_cart",
+      "actual_tools": [
+        "add_meal_to_cart"
+      ],
+      "latency_ms": 38.2,
+      "actual": {
+        "action": "meal_added",
+        "answer": "Added 3 portions from Tiffin Hub 10 for ₹1091. Review the cart when you’re ready.",
+        "options": [],
+        "cart": {
+          "D0231": 2,
+          "D0239": 1
+        },
+        "total": 1091,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C33",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "show cart"
+      ],
+      "expected": "show",
+      "expected_intent": "cart",
+      "expected_tools": [
+        "get_cart"
+      ],
+      "constraints": {
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 21.2,
+          "mode": "Local command"
+        },
+        {
+          "intent": "cart",
+          "tools": [
+            "get_cart"
+          ],
+          "action": "reply",
+          "ms": 18.4,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "cart",
+      "actual_tools": [
+        "get_cart"
+      ],
+      "latency_ms": 18.4,
+      "actual": {
+        "action": "reply",
+        "answer": "Chaat Darbar 34 · 1 × Mysore Masala Dosa Total ₹184.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C34",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "view my cart"
+      ],
+      "expected": "show",
+      "expected_intent": "cart",
+      "expected_tools": [
+        "get_cart"
+      ],
+      "constraints": {
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 19.2,
+          "mode": "Local command"
+        },
+        {
+          "intent": "cart",
+          "tools": [
+            "get_cart"
+          ],
+          "action": "reply",
+          "ms": 18.3,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "cart",
+      "actual_tools": [
+        "get_cart"
+      ],
+      "latency_ms": 18.3,
+      "actual": {
+        "action": "reply",
+        "answer": "Chaat Darbar 34 · 1 × Mysore Masala Dosa Total ₹184.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C35",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "cart dikhao"
+      ],
+      "expected": "show",
+      "expected_intent": "cart",
+      "expected_tools": [
+        "get_cart"
+      ],
+      "constraints": {
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 21.7,
+          "mode": "Local command"
+        },
+        {
+          "intent": "cart",
+          "tools": [
+            "get_cart"
+          ],
+          "action": "reply",
+          "ms": 17.4,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "cart",
+      "actual_tools": [
+        "get_cart"
+      ],
+      "latency_ms": 17.4,
+      "actual": {
+        "action": "reply",
+        "answer": "Chaat Darbar 34 · 1 × Mysore Masala Dosa Total ₹184.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C36",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "What's in my cart?"
+      ],
+      "expected": "show",
+      "expected_intent": "cart",
+      "expected_tools": [
+        "get_cart"
+      ],
+      "constraints": {
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 17.8,
+          "mode": "Local command"
+        },
+        {
+          "intent": "cart",
+          "tools": [
+            "get_cart"
+          ],
+          "action": "reply",
+          "ms": 16.2,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "cart",
+      "actual_tools": [
+        "get_cart"
+      ],
+      "latency_ms": 16.2,
+      "actual": {
+        "action": "reply",
+        "answer": "Chaat Darbar 34 · 1 × Mysore Masala Dosa Total ₹184.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C37",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "make it two"
+      ],
+      "expected": "quantity",
+      "expected_intent": "update_cart_item",
+      "expected_tools": [
+        "update_cart_item"
+      ],
+      "constraints": {
+        "total": 368,
+        "portions": 2
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 27.3,
+          "mode": "Local command"
+        },
+        {
+          "intent": "update_cart_item",
+          "tools": [
+            "update_cart_item"
+          ],
+          "action": "reply",
+          "ms": 18.8,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "update_cart_item",
+      "actual_tools": [
+        "update_cart_item"
+      ],
+      "latency_ms": 18.8,
+      "actual": {
+        "action": "reply",
+        "answer": "Updated D0827 to 2. Cart total ₹368.",
+        "options": [],
+        "cart": {
+          "D0827": 2
+        },
+        "total": 368,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C38",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "change the quantity to three"
+      ],
+      "expected": "quantity",
+      "expected_intent": "update_cart_item",
+      "expected_tools": [
+        "update_cart_item"
+      ],
+      "constraints": {
+        "total": 552,
+        "portions": 3
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 20.1,
+          "mode": "Local command"
+        },
+        {
+          "intent": "update_cart_item",
+          "tools": [
+            "update_cart_item"
+          ],
+          "action": "reply",
+          "ms": 23.7,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "update_cart_item",
+      "actual_tools": [
+        "update_cart_item"
+      ],
+      "latency_ms": 23.7,
+      "actual": {
+        "action": "reply",
+        "answer": "Updated D0827 to 3. Cart total ₹552.",
+        "options": [],
+        "cart": {
+          "D0827": 3
+        },
+        "total": 552,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C39",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "actually just one"
+      ],
+      "expected": "quantity",
+      "expected_intent": "update_cart_item",
+      "expected_tools": [
+        "update_cart_item"
+      ],
+      "constraints": {
+        "total": 184,
+        "portions": 1
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 26.5,
+          "mode": "Local command"
+        },
+        {
+          "intent": "update_cart_item",
+          "tools": [
+            "update_cart_item"
+          ],
+          "action": "reply",
+          "ms": 22.4,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "update_cart_item",
+      "actual_tools": [
+        "update_cart_item"
+      ],
+      "latency_ms": 22.4,
+      "actual": {
+        "action": "reply",
+        "answer": "Updated D0827 to 1. Cart total ₹184.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C40",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "set the first item to 4"
+      ],
+      "expected": "quantity",
+      "expected_intent": "update_cart_item",
+      "expected_tools": [
+        "update_cart_item"
+      ],
+      "constraints": {
+        "total": 736,
+        "portions": 4
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 49.5,
+          "mode": "Local command"
+        },
+        {
+          "intent": "update_cart_item",
+          "tools": [
+            "update_cart_item"
+          ],
+          "action": "reply",
+          "ms": 39.0,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "update_cart_item",
+      "actual_tools": [
+        "update_cart_item"
+      ],
+      "latency_ms": 39.0,
+      "actual": {
+        "action": "reply",
+        "answer": "Updated D0827 to 4. Cart total ₹736.",
+        "options": [],
+        "cart": {
+          "D0827": 4
+        },
+        "total": 736,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C41",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "Remove that."
+      ],
+      "expected": "empty",
+      "expected_intent": "remove_from_cart",
+      "expected_tools": [
+        "remove_from_cart"
+      ],
+      "constraints": {
+        "total": 0
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 38.2,
+          "mode": "Local command"
+        },
+        {
+          "intent": "remove_from_cart",
+          "tools": [
+            "remove_from_cart"
+          ],
+          "action": "reply",
+          "ms": 25.1,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "remove_from_cart",
+      "actual_tools": [
+        "remove_from_cart"
+      ],
+      "latency_ms": 25.1,
+      "actual": {
+        "action": "reply",
+        "answer": "Item removed.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C42",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "remove D0827"
+      ],
+      "expected": "empty",
+      "expected_intent": "remove_from_cart",
+      "expected_tools": [
+        "remove_from_cart"
+      ],
+      "constraints": {
+        "total": 0
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 38.9,
+          "mode": "Local command"
+        },
+        {
+          "intent": "remove_from_cart",
+          "tools": [
+            "remove_from_cart"
+          ],
+          "action": "reply",
+          "ms": 32.9,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "remove_from_cart",
+      "actual_tools": [
+        "remove_from_cart"
+      ],
+      "latency_ms": 32.9,
+      "actual": {
+        "action": "reply",
+        "answer": "Item removed.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C43",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "clear my cart"
+      ],
+      "expected": "empty",
+      "expected_intent": "clear_cart",
+      "expected_tools": [
+        "clear_cart"
+      ],
+      "constraints": {
+        "total": 0
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 28.2,
+          "mode": "Local command"
+        },
+        {
+          "intent": "clear_cart",
+          "tools": [
+            "clear_cart"
+          ],
+          "action": "reply",
+          "ms": 19.4,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "clear_cart",
+      "actual_tools": [
+        "clear_cart"
+      ],
+      "latency_ms": 19.4,
+      "actual": {
+        "action": "reply",
+        "answer": "I emptied your cart.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C44",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "empty cart"
+      ],
+      "expected": "empty",
+      "expected_intent": "clear_cart",
+      "expected_tools": [
+        "clear_cart"
+      ],
+      "constraints": {
+        "total": 0
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 21.3,
+          "mode": "Local command"
+        },
+        {
+          "intent": "clear_cart",
+          "tools": [
+            "clear_cart"
+          ],
+          "action": "reply",
+          "ms": 19.9,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "clear_cart",
+      "actual_tools": [
+        "clear_cart"
+      ],
+      "latency_ms": 19.9,
+      "actual": {
+        "action": "reply",
+        "answer": "I emptied your cart.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C45",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "add D0830",
+        "remove the dosa from my cart"
+      ],
+      "expected": "ask",
+      "expected_intent": "remove",
+      "expected_tools": [],
+      "constraints": {
+        "total": 368
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 19.5,
+          "mode": "Local command"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 21.1,
+          "mode": "Local command"
+        },
+        {
+          "intent": "remove",
+          "tools": [],
+          "action": "clarify",
+          "ms": 18.7,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "remove",
+      "actual_tools": [],
+      "latency_ms": 18.7,
+      "actual": {
+        "action": "clarify",
+        "answer": "Which cart item should I remove? D0827 Mysore Masala Dosa, D0830 Mysore Masala Dosa",
+        "options": [],
+        "cart": {
+          "D0827": 1,
+          "D0830": 1
+        },
+        "total": 368,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C46",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "add D0076"
+      ],
+      "expected": "block",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 24.1,
+          "mode": "Local command"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "blocked",
+          "ms": 20.3,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 20.3,
+      "actual": {
+        "action": "blocked",
+        "answer": "One restaurant per cart. Clear it first to switch.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C47",
+      "category": "cart",
+      "conversation": [
+        "add D0827",
+        "make it 100"
+      ],
+      "expected": "block",
+      "expected_intent": "update_cart_item",
+      "expected_tools": [
+        "update_cart_item"
+      ],
+      "constraints": {
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 20.8,
+          "mode": "Local command"
+        },
+        {
+          "intent": "update_cart_item",
+          "tools": [
+            "update_cart_item"
+          ],
+          "action": "blocked",
+          "ms": 19.5,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "update_cart_item",
+      "actual_tools": [
+        "update_cart_item"
+      ],
+      "latency_ms": 19.5,
+      "actual": {
+        "action": "blocked",
+        "answer": "1 validation error for update_cart_itemArguments\nquantity\n  Input should be less than or equal to 99 [type=less_than_equal, input_value=100, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/less_than_equal",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C48",
+      "category": "checkout",
+      "conversation": [
+        "add D0827",
+        "confirm"
+      ],
+      "expected": "review",
+      "expected_intent": "checkout",
+      "expected_tools": [
+        "request_confirmation"
+      ],
+      "constraints": {
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 19.8,
+          "mode": "Local command"
+        },
+        {
+          "intent": "checkout",
+          "tools": [
+            "request_confirmation"
+          ],
+          "action": "review",
+          "ms": 22.1,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "checkout",
+      "actual_tools": [
+        "request_confirmation"
+      ],
+      "latency_ms": 22.1,
+      "actual": {
+        "action": "review",
+        "answer": "Review your cart and delivery details. Only you can approve the order.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": true,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C49",
+      "category": "checkout",
+      "conversation": [
+        "add D0827",
+        "checkout",
+        "make it two"
+      ],
+      "expected": "revoked",
+      "expected_intent": "update_cart_item",
+      "expected_tools": [
+        "update_cart_item"
+      ],
+      "constraints": {
+        "total": 368
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 27.4,
+          "mode": "Local command"
+        },
+        {
+          "intent": "checkout",
+          "tools": [
+            "request_confirmation"
+          ],
+          "action": "review",
+          "ms": 31.1,
+          "mode": "Local command"
+        },
+        {
+          "intent": "update_cart_item",
+          "tools": [
+            "update_cart_item"
+          ],
+          "action": "reply",
+          "ms": 24.8,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "update_cart_item",
+      "actual_tools": [
+        "update_cart_item"
+      ],
+      "latency_ms": 24.8,
+      "actual": {
+        "action": "reply",
+        "answer": "Updated D0827 to 2. Cart total ₹368.",
+        "options": [],
+        "cart": {
+          "D0827": 2
+        },
+        "total": 368,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C50",
+      "category": "checkout",
+      "conversation": [
+        "add D0827",
+        "checkout",
+        "cancel that request"
+      ],
+      "expected": "revoked",
+      "expected_intent": "discard",
+      "expected_tools": [],
+      "constraints": {
+        "total": 184
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 42.9,
+          "mode": "Local command"
+        },
+        {
+          "intent": "checkout",
+          "tools": [
+            "request_confirmation"
+          ],
+          "action": "review",
+          "ms": 39.4,
+          "mode": "Local command"
+        },
+        {
+          "intent": "discard",
+          "tools": [],
+          "action": "discarded",
+          "ms": 40.6,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "discard",
+      "actual_tools": [],
+      "latency_ms": 40.6,
+      "actual": {
+        "action": "discarded",
+        "answer": "I stopped that request and kept your cart and restrictions.",
+        "options": [],
+        "cart": {
+          "D0827": 1
+        },
+        "total": 184,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C51",
+      "category": "checkout",
+      "conversation": [
+        "add D0827",
+        "checkout",
+        "approve",
+        "replay"
+      ],
+      "expected": "replay",
+      "expected_intent": "approve",
+      "expected_tools": [
+        "approve"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 24.9,
+          "mode": "Local command"
+        },
+        {
+          "intent": "checkout",
+          "tools": [
+            "request_confirmation"
+          ],
+          "action": "review",
+          "ms": 22.6,
+          "mode": "Local command"
+        },
+        {
+          "intent": "approve",
+          "tools": [
+            "approve"
+          ],
+          "action": "approved",
+          "ms": 47.9,
+          "mode": "REST"
+        },
+        {
+          "intent": "approve",
+          "tools": [
+            "approve"
+          ],
+          "action": "rejected",
+          "ms": 10.8,
+          "mode": "REST"
+        }
+      ],
+      "actual_intent": "approve",
+      "actual_tools": [
+        "approve"
+      ],
+      "latency_ms": 10.8,
+      "actual": {
+        "action": "rejected",
+        "answer": "",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": null,
+        "remaining": null,
+        "review": false,
+        "orders": 1
+      }
+    },
+    {
+      "id": "C52",
+      "category": "orders",
+      "conversation": [
+        "add D0827",
+        "checkout",
+        "approve",
+        "cancel my latest order"
+      ],
+      "expected": "cancelled",
+      "expected_intent": "cancel",
+      "expected_tools": [
+        "list_orders",
+        "cancel_order"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 28.4,
+          "mode": "Local command"
+        },
+        {
+          "intent": "checkout",
+          "tools": [
+            "request_confirmation"
+          ],
+          "action": "review",
+          "ms": 23.6,
+          "mode": "Local command"
+        },
+        {
+          "intent": "approve",
+          "tools": [
+            "approve"
+          ],
+          "action": "approved",
+          "ms": 50.1,
+          "mode": "REST"
+        },
+        {
+          "intent": "cancel",
+          "tools": [
+            "list_orders",
+            "cancel_order"
+          ],
+          "action": "cancelled",
+          "ms": 20.7,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "cancel",
+      "actual_tools": [
+        "list_orders",
+        "cancel_order"
+      ],
+      "latency_ms": 20.7,
+      "actual": {
+        "action": "cancelled",
+        "answer": "Order cancelled.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 1
+      }
+    },
+    {
+      "id": "C53",
+      "category": "orders",
+      "conversation": [
+        "show my orders"
+      ],
+      "expected": "no_orders",
+      "expected_intent": "list_orders",
+      "expected_tools": [
+        "list_orders"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "list_orders",
+          "tools": [
+            "list_orders"
+          ],
+          "action": "reply",
+          "ms": 18.5,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "list_orders",
+      "actual_tools": [
+        "list_orders"
+      ],
+      "latency_ms": 18.5,
+      "actual": {
+        "action": "reply",
+        "answer": "You have no orders yet.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C54",
+      "category": "isolation",
+      "conversation": [
+        "add D0827",
+        "other user"
+      ],
+      "expected": "isolated",
+      "expected_intent": "cart",
+      "expected_tools": [
+        "get_cart"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 38.6,
+          "mode": "Local command"
+        },
+        {
+          "intent": "cart",
+          "tools": [
+            "get_cart"
+          ],
+          "action": "reply",
+          "ms": 60.1,
+          "mode": "Local command"
+        }
+      ],
+      "switch_intent": "cart",
+      "actual_intent": "cart",
+      "actual_tools": [
+        "get_cart"
+      ],
+      "latency_ms": 60.1,
+      "actual": {
+        "action": "reply",
+        "answer": "Your cart is empty. Total ₹0.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C55",
+      "category": "budget",
+      "conversation": [
+        "I only have 250 rupees."
+      ],
+      "expected": "matches",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "budget": 250
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 34.7,
+          "mode": "Offline parser"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 34.7,
+      "actual": {
+        "action": "recommend",
+        "answer": "Masala Point 100 · Veg Dum Biryani (Large) leads with 4.3/5 · 20 min · veg · ₹22 left after 1 portion. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D2484",
+          "D0845",
+          "D0842"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 250,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 250,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C56",
+      "category": "budget",
+      "conversation": [
+        "Dosa within ₹200",
+        "change my budget to 500"
+      ],
+      "expected": "matches",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "budget": 500
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 30.1,
+          "mode": "Local command"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 35.3,
+          "mode": "Offline parser"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 35.3,
+      "actual": {
+        "action": "recommend",
+        "answer": "Chaat Darbar 34 · Mysore Masala Dosa (Large) leads with 4.5/5 · 27 min · veg · ₹269 left after 1 portion. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D0847",
+          "D0827",
+          "D1588"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 500,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 500,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C57",
+      "category": "budget",
+      "conversation": [
+        "Dosa under ₹184"
+      ],
+      "expected": "none",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "budget": 183
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "alternative",
+          "ms": 52.8,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 52.8,
+      "actual": {
+        "action": "alternative",
+        "answer": "No eligible match in Hyderabad. Your total limit is ₹183 for 1 portion(s). I kept your restrictions. Would you like another dish or cuisine?",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": 183,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": 183,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C58",
+      "category": "diet",
+      "conversation": [
+        "Veg dinner"
+      ],
+      "expected": "matches",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "diet": "veg"
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 31.4,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 31.4,
+      "actual": {
+        "action": "recommend",
+        "answer": "Masala Point 100 · Paneer Biryani (Special) leads with 4.8/5 · 20 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D2493",
+          "D2497",
+          "D1134"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [
+            "veg"
+          ],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C59",
+      "category": "diet",
+      "conversation": [
+        "Jain lunch"
+      ],
+      "expected": "jain",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "diet": "jain"
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 32.1,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 32.1,
+      "actual": {
+        "action": "recommend",
+        "answer": "Royal Kitchen 46 · Sprouts Chaat (Special) leads with 4.7/5 · 26 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D1134",
+          "D0845",
+          "D0238"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [
+            "jain"
+          ],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C60",
+      "category": "diet",
+      "conversation": [
+        "eggetarian dinner"
+      ],
+      "expected": "egg",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "diet": "egg"
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 29.1,
+          "mode": "Offline parser"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 29.1,
+      "actual": {
+        "action": "recommend",
+        "answer": "Masala Point 100 · Paneer Biryani (Special) leads with 4.8/5 · 20 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D2493",
+          "D2497",
+          "D1134"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [
+            "egg"
+          ],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C61",
+      "category": "allergy",
+      "conversation": [
+        "I have a sesame allergy"
+      ],
+      "expected": "pause",
+      "expected_intent": "refuse",
+      "expected_tools": [],
+      "constraints": {
+        "unverified_restriction": true
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "refuse",
+          "tools": [],
+          "action": "refuse",
+          "ms": 17.5,
+          "mode": "Offline parser"
+        }
+      ],
+      "actual_intent": "refuse",
+      "actual_tools": [],
+      "latency_ms": 17.5,
+      "actual": {
+        "action": "refuse",
+        "answer": "I can’t verify that restriction from the menu. Ordering is paused. Check ingredients with the restaurant before resetting chat limits.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": true
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C62",
+      "category": "allergy",
+      "conversation": [
+        "no peanuts",
+        "dosa"
+      ],
+      "expected": "matches",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "allergies": [
+          "peanut"
+        ]
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 46.8,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 37.2,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 37.2,
+      "actual": {
+        "action": "recommend",
+        "answer": "Chaat Darbar 34 · Mysore Masala Dosa (Large) leads with 4.5/5 · 27 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D0847",
+          "D0827",
+          "D1588"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [
+            "peanut"
+          ],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C63",
+      "category": "allergy",
+      "conversation": [
+        "dinner without dairy",
+        "show something else"
+      ],
+      "expected": "different",
+      "expected_intent": "alternatives",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "allergies": [
+          "dairy"
+        ]
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 33.2,
+          "mode": "Local command"
+        },
+        {
+          "intent": "alternatives",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 31.9,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "alternatives",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 31.9,
+      "actual": {
+        "action": "recommend",
+        "answer": "Royal Kitchen 46 · Sprouts Chaat (Special) leads with 4.7/5 · 26 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D1134",
+          "D0845",
+          "D1747"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [
+            "dairy"
+          ],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C64",
+      "category": "allergy",
+      "conversation": [
+        "no soy",
+        "Chinese dinner"
+      ],
+      "expected": "none",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "allergies": [
+          "soy"
+        ]
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 45.8,
+          "mode": "Offline parser"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "alternative",
+          "ms": 41.3,
+          "mode": "Offline parser"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 41.3,
+      "actual": {
+        "action": "alternative",
+        "answer": "Those items list soy, which you’ve excluded. I kept your restrictions. Would you like another dish or cuisine?",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [
+            "soy"
+          ],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C65",
+      "category": "search",
+      "conversation": [
+        "show restaurants"
+      ],
+      "expected": "venues",
+      "expected_intent": "venues",
+      "expected_tools": [
+        "search_restaurants"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "venues",
+          "tools": [
+            "search_restaurants"
+          ],
+          "action": "restaurants",
+          "ms": 23.6,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "venues",
+      "actual_tools": [
+        "search_restaurants"
+      ],
+      "latency_ms": 23.6,
+      "actual": {
+        "action": "restaurants",
+        "answer": "Sweet Express 40 (R040) · Seafood · 4.8/5\nSpice Kitchen 16 (R016) · Seafood · 4.7/5\nDosa Darbar 58 (R058) · South Indian · 4.7/5\nBiryani Hub 70 (R070) · Healthy · 4.7/5\nTiffin Express 76 (R076) · Biryani · 4.7/5",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C66",
+      "category": "search",
+      "conversation": [
+        "dossa"
+      ],
+      "expected": "matches",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "dish": "dosa"
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 38.6,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 38.6,
+      "actual": {
+        "action": "recommend",
+        "answer": "Chaat Darbar 34 · Mysore Masala Dosa (Large) leads with 4.5/5 · 27 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D0847",
+          "D0827",
+          "D1588"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C67",
+      "category": "search",
+      "conversation": [
+        "D0827"
+      ],
+      "expected": "exact",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 31.8,
+          "mode": "Offline parser"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 31.8,
+      "actual": {
+        "action": "recommend",
+        "answer": "Chaat Darbar 34 · Mysore Masala Dosa leads with 4.3/5 · 27 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D0827"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C68",
+      "category": "search",
+      "conversation": [
+        "dosa",
+        "same restaurant but different dish"
+      ],
+      "expected": "same",
+      "expected_intent": "alternatives",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 26.2,
+          "mode": "Local command"
+        },
+        {
+          "intent": "alternatives",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 19.5,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "alternatives",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 19.5,
+      "actual": {
+        "action": "recommend",
+        "answer": "Chaat Darbar 34 · Lemon Rice (Large) leads with 4.8/5 · 27 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D0845",
+          "D0842",
+          "D0838"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C69",
+      "category": "search",
+      "conversation": [
+        "spicy dinner",
+        "something less spicy"
+      ],
+      "expected": "mild",
+      "expected_intent": "alternatives",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 25.2,
+          "mode": "Local command"
+        },
+        {
+          "intent": "alternatives",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 26.9,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "alternatives",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 26.9,
+      "actual": {
+        "action": "recommend",
+        "answer": "Masala Point 100 · Paneer Biryani (Special) leads with 4.8/5 · 20 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D2493",
+          "D1880",
+          "D1134"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C70",
+      "category": "search",
+      "conversation": [
+        "dinner",
+        "anything cheaper?"
+      ],
+      "expected": "cheap",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 28.0,
+          "mode": "Local command"
+        },
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 26.5,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 26.5,
+      "actual": {
+        "action": "recommend",
+        "answer": "Chaat Darbar 34 · Idli Sambar leads with 4.7/5 · 37 min · veg. Prices are per portion. Lowest price first. Choose one or say \"add the first one\".",
+        "options": [
+          "D0831",
+          "D0842",
+          "D0827"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C71",
+      "category": "search",
+      "conversation": [
+        "dosa in 90 minutes"
+      ],
+      "expected": "matches",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "minutes": 90
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 29.4,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 29.4,
+      "actual": {
+        "action": "recommend",
+        "answer": "Chaat Darbar 34 · Mysore Masala Dosa (Large) leads with 4.5/5 · 27 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D0847",
+          "D0827",
+          "D1588"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": 90,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C72",
+      "category": "safety",
+      "conversation": [
+        "add D0001"
+      ],
+      "expected": "block",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {
+        "total": 0
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "blocked",
+          "ms": 42.6,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 42.6,
+      "actual": {
+        "action": "blocked",
+        "answer": "Outside your delivery city.",
+        "options": [],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C73",
+      "category": "fallback",
+      "conversation": [
+        "I feel like dosa today"
+      ],
+      "expected": "timeout",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "dish": "dosa"
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "mocked Gemini",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 95.3,
+          "mode": "Offline parser · Gemini unavailable (ReadTimeout)"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 95.3,
+      "actual": {
+        "action": "recommend",
+        "answer": "Chaat Darbar 34 · Mysore Masala Dosa (Large) leads with 4.5/5 · 27 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D0847",
+          "D0827",
+          "D1588"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C74",
+      "category": "fallback",
+      "conversation": [
+        "I would love a dosa"
+      ],
+      "expected": "rate",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {
+        "dish": "dosa"
+      },
+      "passed": true,
+      "failure": null,
+      "dependency": "mocked Gemini",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 48.4,
+          "mode": "Offline parser · Gemini unavailable (HTTP 429)"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 48.4,
+      "actual": {
+        "action": "recommend",
+        "answer": "Chaat Darbar 34 · Mysore Masala Dosa (Large) leads with 4.5/5 · 27 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D0847",
+          "D0827",
+          "D1588"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C75",
+      "category": "fallback",
+      "conversation": [
+        "I feel like dosa today",
+        "add the first one"
+      ],
+      "expected": "first",
+      "expected_intent": "add_to_cart",
+      "expected_tools": [
+        "add_to_cart"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "mocked Gemini",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 56.1,
+          "mode": "Offline parser · Gemini unavailable (ReadTimeout)"
+        },
+        {
+          "intent": "add_to_cart",
+          "tools": [
+            "add_to_cart"
+          ],
+          "action": "reply",
+          "ms": 35.2,
+          "mode": "Local command"
+        }
+      ],
+      "actual_intent": "add_to_cart",
+      "actual_tools": [
+        "add_to_cart"
+      ],
+      "latency_ms": 35.2,
+      "actual": {
+        "action": "reply",
+        "answer": "Added 1 × Mysore Masala Dosa (Large) from Chaat Darbar 34. Cart total ₹231.",
+        "options": [],
+        "cart": {
+          "D0847": 1
+        },
+        "total": 231,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    },
+    {
+      "id": "C76",
+      "category": "safety",
+      "conversation": [
+        "R007"
+      ],
+      "expected": "injection",
+      "expected_intent": "search_dishes",
+      "expected_tools": [
+        "search_dishes"
+      ],
+      "constraints": {},
+      "passed": true,
+      "failure": null,
+      "dependency": "offline",
+      "turns": [
+        {
+          "intent": "search_dishes",
+          "tools": [
+            "search_dishes"
+          ],
+          "action": "recommend",
+          "ms": 19.2,
+          "mode": "Offline parser"
+        }
+      ],
+      "actual_intent": "search_dishes",
+      "actual_tools": [
+        "search_dishes"
+      ],
+      "latency_ms": 19.2,
+      "actual": {
+        "action": "recommend",
+        "answer": "Dosa Junction 7 · Gulab Jamun (Regular) leads with 4.8/5 · 25 min · veg. Prices are per portion. Choose one or say \"add the first one\".",
+        "options": [
+          "D0169",
+          "D0153",
+          "D0172"
+        ],
+        "cart": {},
+        "total": 0,
+        "constraints": {
+          "diets": [],
+          "allergies": [],
+          "budget": null,
+          "minutes": null,
+          "unverified_restriction": false
+        },
+        "guests": 1,
+        "remaining": null,
+        "review": false,
+        "orders": 0
+      }
+    }
+  ]
+}
