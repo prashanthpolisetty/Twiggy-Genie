@@ -196,6 +196,12 @@ def clear_cart() -> contracts.Cart:
 
 
 @mcp.tool()
+def view_cart() -> contracts.Quote:
+    """Inspect current items, quantities, subtotal and delivery estimate in INR."""
+    return get_cart()
+
+
+@mcp.tool()
 def get_cart_quote() -> contracts.Quote:
     """Calculate the exact payable amount and ETA for your current cart."""
     return get_cart()
@@ -209,10 +215,37 @@ def request_confirmation() -> contracts.Review:
 
 
 @mcp.tool()
-def place_order(confirmation_id: UUID) -> contracts.Order:
-    """Submit a simulated order only after independent browser approval. Single use."""
+def preview_order(confirm_high_value_id: UUID | None = None) -> contracts.Review:
+    """Preview the cart and get a five-minute ID. For a simulation above INR 2000,
+    ask for extra approval, then repeat this tool with confirm_high_value_id.
+    Regular accounts approve in the browser.
+    """
+    with use("cart") as s:
+        if confirm_high_value_id is None:
+            review = s.review()
+        else:
+            if "simulation" not in s.user.get("scope", "").split():
+                raise Rule("Approve in the website cart.")
+            review = s.check_review(confirm_high_value_id)
+            if review["required"] != 2:
+                raise Rule("An extra high-value confirmation is not required.")
+            review = s.approve(confirm_high_value_id, 1, external=True)["pending"]
+        return {**review, "review_url": PUBLIC + "/?review=1"}
+
+
+@mcp.tool()
+def place_order(confirmation_id: UUID) -> contracts.Receipt:
+    """Submit once after explicit confirmation. Regular accounts need browser approval.
+    For a disposable simulation the caller confirms the reviewed ID with this call.
+    """
     with use("order") as s:
-        return s.place(confirmation_id)
+        if "simulation" in s.user.get("scope", "").split():
+            review = s.check_review(confirmation_id)
+            if review["approvals"] + 1 != review["required"]:
+                raise Rule("Above INR 2000 ask again, then use preview_order with confirm_high_value_id.")
+            s.approve(confirmation_id, review["required"], external=True)
+        order = s.place(confirmation_id)
+        return {**order, "order_id": order["id"]}
 
 
 @mcp.tool()
@@ -227,6 +260,12 @@ def get_order_status(order_id: UUID) -> contracts.Order:
     """Read your order and its current lifecycle status."""
     with use() as s:
         return s.orders(order_id)[0]
+
+
+@mcp.tool()
+def track_order(order_id: UUID) -> contracts.Order:
+    """Read the current status of a simulated order belonging to this customer."""
+    return get_order_status(order_id)
 
 
 @mcp.tool()

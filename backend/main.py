@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import agent, auth
+from . import agent, auth, guests
 from .commerce import ALLERGENS, CITIES, CUISINES, Diet, Profile, Rule, Shop
 from .db import PUBLIC, ROOT, engine, one, setup
 from .semantics import turn_context
@@ -31,6 +31,7 @@ app = FastAPI(title="Twiggy Genie", version="1.0", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=3)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=[urlsplit(PUBLIC).hostname])
 app.include_router(auth.router)
+app.include_router(guests.router)
 
 
 @app.middleware("http")
@@ -41,7 +42,7 @@ async def access(request: Request, call_next):
         path.startswith("/api/")
         and request.method not in ("GET", "HEAD")
         and (
-            request.headers.get("x-twiggy") != "web"
+            (path != "/api/eval/token" and request.headers.get("x-twiggy") != "web")
             or request.headers.get("origin", PUBLIC) != PUBLIC
         )
     ):

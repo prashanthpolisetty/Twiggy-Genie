@@ -22,6 +22,12 @@ export function Account({brand}){
  const labels={login:"Sign in",register:"Create account",verify:"Verify email",resend:"Send verification code",forgot:"Get reset code",reset:"Reset password"}
  const verification=["verify","reset"].includes(page)
  function show(v){setPage(v);setNote("");setError("");setCode("");if(v!=="verify")setPass("")}
+ async function tryDemo(){
+   setBusy(true);setError("")
+   try{await api("auth/demo","POST");location.reload()}
+   catch(e){setError(e.message)}
+   finally{setBusy(false)}
+ }
  async function submit(e,action=page){
    e.preventDefault();setBusy(true);setError("");setNote("")
    try{
@@ -59,6 +65,10 @@ export function Account({brand}){
        {page==="login"?<><button className="textlink" onClick={()=>show("forgot")}>Forgot password?</button><button className="textlink" onClick={()=>show("resend")}>Verify email</button></>:<button className="textlink" onClick={()=>show("login")}>Back to sign in</button>}
        {verification&&<button className="textlink" disabled={busy} onClick={e=>submit(e,page==="verify"?"resend":"forgot")}>Resend code</button>}
      </div>
+     {page==="login"&&<div className="demoEntry">
+       <button className="bordered wide" disabled={busy} onClick={tryDemo}>Try a live demo <ArrowRight/></button>
+       <small>Private 1-hour demo · No email needed · Use sample details only</small>
+     </div>}
      <div className="trust"><ShieldCheck size={18}/>You review every order before checkout.</div>
     </section>
    </div>
@@ -96,7 +106,7 @@ export function Preferences({s,onSaved,logout}){
   <small>Only declared allergens can be checked. Confirm ingredients and cross-contact with the restaurant.</small>
   {error&&<p role="alert" className="warn">{error}</p>}
   <button className="solid wide" disabled={saving}>{s.onboarding?"Start exploring":"Save preferences"}</button>
-  <button type="button" className="textlink mx-auto" onClick={logout}>Sign out of {s.account.email}</button>
+  <button type="button" className="textlink mx-auto" onClick={logout}>Sign out of {s.account.email.endsWith("@guest.twiggy.invalid")?"demo":s.account.email}</button>
  </form>
 }
 
@@ -110,7 +120,7 @@ export function Connections({s,chat,logout}){
     }catch(e){N(e.message)}
  }
  return <>
-  <h3>{s.account.name}</h3><p>{s.account.email}</p>
+  <h3>{s.account.name}</h3><p>{s.account.email.endsWith("@guest.twiggy.invalid")?"Temporary demo · 1 hour":s.account.email}</p>
   <div className="box"><b>Chat → MCP tools → Commerce checks</b>
     <p>{s.model?"Gemini extracts preferences from chat text. Keep personal details out of messages.":"Local language rules are active. Add a Gemini API key on the server to enable model-assisted search."}</p>
     <p>Totals, listed allergens and approval are checked by FastAPI. Orders simulate delivery without payment.</p>

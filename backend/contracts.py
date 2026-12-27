@@ -92,6 +92,10 @@ class Order(TypedDict):
     status: str
 
 
+class Receipt(Order):
+    order_id: str
+
+
 class Orders(TypedDict):
     orders: list[Order]
 

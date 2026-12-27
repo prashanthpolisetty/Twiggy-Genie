@@ -160,6 +160,8 @@ def account(
     response: Response,
 ):
     email = data.email.strip().lower()
+    if email.endswith("@guest.twiggy.invalid"):
+        raise HTTPException(422, "Reserved for temporary demo sessions.")
     if not re.fullmatch(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", email):
         raise HTTPException(422, "Enter a valid email.")
     limit("auth-ip:" + request.client.host, 90)

@@ -310,11 +310,16 @@ def probe(url, inbox):
                 await tool("remove_from_cart", dish_id="D0001")
                 await tool("clear_cart")
                 await tool("add_to_cart", dish_id="D0001")
-                cid = (await tool("request_confirmation"))["confirmation_id"]
+                assert (await tool("view_cart"))["total"] == 343
+                old = (await tool("request_confirmation"))["confirmation_id"]
+                cid = (await tool("preview_order"))["confirmation_id"]
+                assert old != cid
+                await tool("place_order", True, confirmation_id=old)
                 await tool("place_order", True, confirmation_id=cid)
                 post("confirmations/" + cid + "/approve", step=1, external=True)
                 oid = (await tool("place_order", confirmation_id=cid))["id"]
                 await tool("place_order", True, confirmation_id=cid)
+                assert (await tool("track_order", order_id=oid))["total"] == 343
                 assert (await tool("get_order_status", order_id=oid))["total"] == 343
                 assert (await tool("list_orders"))["orders"][0]["id"] == oid
                 assert (await tool("cancel_order", order_id=oid))[
@@ -322,7 +327,7 @@ def probe(url, inbox):
                 ] == "Cancelled"
                 check(
                     "all advertised MCP tools",
-                    called == advertised and len(called) == 19,
+                    called == advertised and len(called) == 22,
                 )
                 await challenge(tool, call, post, check, profile)
 
