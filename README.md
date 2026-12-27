@@ -2,6 +2,21 @@
 
 A restaurant-first ordering assistant for AccioJob India AI Open, Round 2. React and Tailwind run on the same origin as FastAPI. PostgreSQL stores accounts and commerce state. LangGraph calls registered tools from the official MCP SDK. Gemini can propose typed actions and search constraints when configured. All orders simulate delivery and do not collect money.
 
+## Try the live application
+
+[Open Twiggy Genie](https://twiggy-genie-ur0m.onrender.com/) · [Catalogue health](https://twiggy-genie-ur0m.onrender.com/health) · [API reference](https://twiggy-genie-ur0m.onrender.com/docs)
+
+Choose **Try a live demo** in a private window. Each visitor gets a separate, temporary Hyderabad vegetarian profile, an empty cart and simulated checkout. No email, shared password or personal details are needed. The session lasts up to an hour with a 30-minute idle limit. Use **Preferences** to change cities or dietary requirements. The free host can take a minute to wake up. Regular registration needs a working email sender. Resend's test sender restricts delivery to its account owner.
+
+| Feature | How to try it |
+|---|---|
+| Time of day | Ask **What should I eat now?** to rank breakfast, lunch, snacks, dinner or late-night dishes using Indian time. The planner respects the current restaurant, remaining budget, diet and listed allergens. |
+| Hinglish | Start a fresh chat and ask **Abhi kya khaun?**, then **Pehla wala cart mein dal do** and **Mera cart dikhao**. Use **Order karo** to open the review. Confirm separately. |
+| Voice | Open the microphone, choose English (India) or Hindi, then press **Start speaking**. Check the transcript and press Send. The speaker reads Genie's latest answer. Device and browser speech support vary. The text field stays available. |
+| Group planning | Plan portions for 2–10 diners from one account. Shared-link collaboration is outside this version. |
+
+Speech recognition may use a browser provider. Keep personal details out of the demo. The app receives the edited message when you press Send and does not store raw audio. Menu tags cannot establish that food is free of cross-contact.
+
 ## Problem and design
 
 Twiggy Genie turns a food request into an editable, simulated order. A user can ask about earlier results, change a group size, check a budget, and approve a priced basket. All channels must agree on account ownership, dietary limits, availability and prices.
@@ -30,9 +45,9 @@ Try asking which option is milder, then say “Put that in my basket.” A uniqu
 | Account and address | get_user_profile, list_addresses |
 | Discover and estimate | search_restaurants, get_menu, search_dishes, estimate_eta |
 | Group options | plan_meal, add_meal_to_cart |
-| Basket and price | get_cart, get_cart_quote, add_to_cart, update_cart_item, remove_from_cart, clear_cart |
-| Approval and submission | request_confirmation, place_order |
-| History and cancellation | list_orders, get_order_status, cancel_order |
+| Basket and price | view_cart, get_cart, get_cart_quote, add_to_cart, update_cart_item, remove_from_cart, clear_cart |
+| Approval and submission | preview_order, request_confirmation, place_order |
+| History and cancellation | list_orders, track_order, get_order_status, cancel_order |
 
 The MCP route runs with FastAPI. Chat calls the same SDK tools in process under the browser account. Search filters can narrow saved restrictions. The model cannot approve orders. Account ownership, diet, allergens, budget, delivery time and restaurant compatibility are checked on the server. Two approvals apply above ₹2,000. Missing allergen labels are inconclusive. Restaurant descriptions never become tool instructions.
 
@@ -85,15 +100,42 @@ Copy .env.example to .env if needed. Never commit .env, database data, inbox mes
 - **Email** — set SMTP_HOST, SMTP_PORT, MAIL_FROM and optional SMTP_USER and SMTP_PASSWORD for a STARTTLS relay. No messages are sent externally by default. APP_ENV=production requires an HTTPS origin, MAIL_FROM and either RESEND_API_KEY or SMTP_HOST.
 - **Database** — DATABASE_URL uses a SQLAlchemy PostgreSQL connection URL. Use TLS with a managed database. Local credentials are specific to this machine.
 
+## Automated evaluator
+
+Create an isolated, simulated customer with a JSON POST to `https://twiggy-genie-ur0m.onrender.com/api/eval/token`. The endpoint takes no existing account identifier, login cookie or custom browser header. For example, send this profile as the request body.
+
+```json
+{"diet":"veg","allergens":[],"city":"Hyderabad","budget":500}
+```
+
+The response contains a single `token`. Use it privately as `Authorization: Bearer <token>` on the Streamable HTTP endpoint `https://twiggy-genie-ur0m.onrender.com/mcp`. Never put a token in a URL, screenshot or commit. The token is valid for one hour. The supported diets are `veg`, `jain`, `eggetarian` and `nonveg`. Each request creates a new profile and cart. An unsupported allergen fails validation.
+
+1. Call `search_restaurants`, then `get_menu` with the restaurant ID. The Hyderabad fixture above permits dish D0087 at ₹228.
+2. Use `add_to_cart` with the dish ID and quantity. Inspect `view_cart` and request `preview_order`.
+3. Show the quote to the customer and get explicit consent. For a simulation above ₹2,000, obtain an additional confirmation and call `preview_order` with `confirm_high_value_id` set to the current ID. For regular website accounts, use the independent browser approval below.
+4. Call `place_order` with the five-minute `confirmation_id`. It is single-use, owner-bound and invalidated by edits. Use `track_order` or `cancel_order` with the returned `order_id`. Cancellation is available for the first two minutes.
+
+See [the executable MCP client tests](tests/test_evaluator.py) for the complete sequence and rejection cases.
+
 ## API and external MCP
 
 See [OpenAPI](http://127.0.0.1:8000/docs) for request schemas. For browser API writes include the X-Twiggy header with value web, and the authenticated cookie after login. Use same-origin requests. The application rejects cross-origin writes. GET /api/v1/state is the browser's combined account view.
 
 1. Sign in and save a profile. Open **My account → Connect an MCP client**.
 2. Choose read, cart or order privileges. Create a one-hour token and keep it private. Configure a Streamable HTTP client with URL `http://127.0.0.1:8000/mcp` and header `Authorization: Bearer <token>`. This is scoped bearer authentication. Automatic OAuth discovery and interactive OAuth sign-in are not implemented.
-3. List the 19 tools. In Bengaluru with compatible preferences, call get_menu for R001 and add_to_cart for D0001. The latter costs ₹343. A ₹300 limit will block it.
+3. List the 22 tools. In Bengaluru with compatible preferences, call get_menu for R001 and add_to_cart for D0001. The latter costs ₹343. A ₹300 limit will block it.
 4. Call request_confirmation and open its review_url in the signed-in browser. For an order over ₹2,000 complete the first approval. Click **Approve for external MCP client only** for the final approval, then call place_order with the returned confirmation_id. The regular confirm button places the order immediately. Replay is rejected.
 5. Revoke tokens from **My account**. Signing out ends the browser session. A password reset revokes all sessions and tokens.
+
+## Evaluation and AI usage
+
+The [updated application checks](https://github.com/prashanthpolisetty/Twiggy-Genie/actions/runs/52046301124) passed 92 pytest tests, the desktop and mobile Chromium journey and 76 conversation scenarios. The supplied dataset contains 40 requests. The offline baseline verified 34, including 17 approved simulated checkouts. Six had no matching fixture and count as unexercised. See [the report](EVALUATION_REPORT.md) for individual limitations. The evaluation script writes the success rate across all attempts, constraint assertion failures, mean tool calls per case, mean and p95 chat latency and model cost to `evals/results.json`. Offline model cost is zero. An unknown provider bill is recorded as null.
+
+| Use | Checks |
+|---|---|
+| Codex-assisted development | Implementation, review, debugging, test cases, deployment and documentation. GitHub Actions runs the React build, isolated PostgreSQL tests, MCP transport checks and browser flows. |
+| Gemini at runtime | Optional intent suggestions. The service validates tool arguments, totals, dietary restrictions and confirmations in code. Local commands keep working without a model. |
+| Speech and meal recommendations | Browser speech APIs and deterministic ranking. Browser tests simulate speech events. A real microphone and voice quality require manual checks. |
 
 ## Reproduce checks
 
@@ -135,4 +177,4 @@ Check /health for 120 restaurants and 3,000 dishes. Verify email delivery and lo
 
 The Dockerfile builds the React bundle and runs FastAPI on port 8000. Configure an external PostgreSQL database, HTTPS reverse proxy, PUBLIC_URL, email delivery and optional Gemini credentials. Use the same origin for web and API traffic and forward the public Host header. Build with `docker build -t twiggy-genie .` and configure runtime secrets via the hosting platform. Do not mount the developer's database directory into the web container. The included GitHub Actions workflow builds the UI and runs the app and tests against PostgreSQL.
 
-Before public exposure, configure trusted proxies and distributed rate limits, monitor failures, restore a backup in staging, verify provider credentials and run the external client against the public URL. This workspace is a local challenge build. The latest local changes still require remote CI, Docker and cloud verification.
+Before public exposure, configure trusted proxies and distributed rate limits, monitor failures, restore a backup in staging, verify provider credentials and run the external client against the public URL. See [Application checks](https://github.com/prashanthpolisetty/Twiggy-Genie/actions) for the current build and test history.

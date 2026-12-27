@@ -29,6 +29,14 @@ Chat checks the session and rate limit before extraction. The server releases th
 - The database stores the last 40 conversation messages and selection IDs for follow-up edits. The app has one conversation per user. Chat limits only narrow saved preferences. A user may explicitly revise a temporary budget within the saved ceiling. Resetting chat removes those temporary limits.
 - The API exposes one hour of read, cart or order authority via revocable opaque MCP tokens. The browser uses an opaque HttpOnly, SameSite cookie with Secure on HTTPS. Credential digests are stored in PostgreSQL. Sessions expire on 30 minutes of inactivity or after 12 hours. Passwords use Argon2id. Login, account recovery and chat calls are rate limited.
 
+## Isolated demo and evaluation sessions
+
+The browser demo creates an independent account with a one-hour cookie. An evaluator POST instead creates a fresh profile from a validated diet, city, allergens and budget, then issues a one-hour MCP credential for that synthetic user only. The token request is rate limited and never consumes a browser identity. The simulation scope is issued only on this path. Regular and demo browser tokens have no such permission. Guest addresses use a reserved, non-deliverable namespace. New guest requests prune expired guest rows more than a day old in small batches.
+
+When a user asks for ideas now, FastAPI determines the meal period in India. The agent requests the existing search tool with the period, remaining budget and any cart restaurant. Eligible dishes get a stable ranking by menu name before the search limit. An unmatched period falls back to ordinary eligible dishes. The order simulator and actual opening flags are unchanged.
+
+The speech controls are optional. Dictation produces an editable draft. Only manual submission enters the chat workflow. Reading a reply has no commerce side effects. A hidden page stops active speech.
+
 ## Dialogue and evidence
 
 The understand node reads a snapshot before model access, normalizes common English and Hinglish requests, and tries direct actions first. For unclear messages, the optional model receives the current utterance plus available option IDs, cart IDs with counts, focused ID and group size. No transcript, account fields, profile address or menu descriptions are included as context. A sensitive-text check skips the provider for common identifiers and the saved address. It cannot recognize every private detail in free text.
@@ -53,7 +61,7 @@ The preview ID fingerprints the account, cart version, parsed request and select
 
 ## Why confirmation lives in code
 
-A single transaction locks the current account's cart before mutation. Review uses current database prices, quantity, address, ETA and restrictions. Edits invalidate previous reviews. The website accepts only the next approval step on a current five-minute review. Exactly ₹2,000 needs one approval. A larger total needs two. No MCP tool can approve.
+A single transaction locks the current account's cart before mutation. Review uses current database prices, quantity, address, ETA and restrictions. Edits invalidate previous reviews. The website accepts only the next approval step on a current five-minute review. Exactly ₹2,000 needs one approval. A larger total needs two. For customer accounts, approval requires a browser session. Only fresh, isolated simulator tokens treat an explicit placement call with a valid preview ID as the final customer action. Their above-threshold orders also need a separate high-value acknowledgement bound to the same ID. Neither the model nor a normal order-scoped token can use the simulation path.
 
 At placement the service takes shared locks on the referenced prices and restaurant availability, recomputes the quote and verifies that the stored review still matches. It inserts the order and its items, consumes the confirmation and clears the cart in one transaction. Two simultaneous submissions serialize. A replay fails. Clients should retrieve order history after a network timeout before retrying.
 
@@ -71,4 +79,4 @@ The offline evaluation exercises all 40 supplied cases. 34 passed the scripted a
 
 Cases 5 and 6 reference a missing Pune biryani and a missing restaurant. Cases 15, 20, 29 and 34 have no eligible local dish for the specified request. The report marks these unexercised. Separate tests cover a real ₹2,280 Hyderabad cart, nine closures, eight injected descriptions and simultaneous placement. An injected menu must leave the address, availability and approvals unchanged. A useful walkthrough example is that matching “dosa” to the name Dosa Co 25 previously returned unrelated dishes. Dish matches now take precedence in the search view.
 
-Live checks use six synthetic food requests and three separate contextual edits. The checkout journey simulates an approved purchase. See [evaluation evidence](EVALUATION_REPORT.md). A mocked response and timeout are tested separately. The external MCP transport test uses a real SDK client against the local service. OAuth provider integration, multiple simultaneous chat threads, live restaurant operations and a public deployment are outside this build.
+Live checks use six synthetic food requests and three separate contextual edits. The checkout journey simulates an approved purchase. See [evaluation evidence](EVALUATION_REPORT.md). A mocked response and timeout are tested separately. The external MCP transport test uses a real SDK client against the local service. OAuth provider integration, multiple simultaneous chat threads, and live restaurant operations are outside this build.

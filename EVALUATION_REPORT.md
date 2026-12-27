@@ -1,5 +1,9 @@
 # Twiggy Genie evaluation · 26 December 2026
 
+## Update for the Round 2 build · 27 December
+
+[The evaluator check](https://github.com/prashanthpolisetty/Twiggy-Genie/actions/runs/52045947075) passed 90 pytest cases and 76 conversation scenarios. A real SDK client exercised 22 tools over local HTTP including the eight names in the brief. The new coverage includes isolated browser demos, a temporary token created from an evaluator profile, stale or foreign preview IDs, order replay and the additional approval above ₹2,000. Of 40 supplied requests, 34 passed and six could not exercise their target. The [bonus feature run](https://github.com/prashanthpolisetty/Twiggy-Genie/actions/runs/52046301124) passed 92 pytest cases and all 76 conversation scenarios. Chromium checked time-based chat suggestions, editable speech transcripts and spoken reply controls using stub speech APIs. The earlier benchmark below records the previous build.
+
 ## Result
 
 The six reported failures reproduced on the original agent and passed on the updated agent. For the Hyderabad dosa example, the comparison returned D0848 at spice 2/5. The other two options were both 5/5. A ₹184 portion doubled under a ₹200 limit stayed at one and the answer explained the ₹168 shortfall.
@@ -73,12 +77,12 @@ The main command regenerates the existing scenario snapshot. Running the two fro
 | --- | --- | --- |
 | Auth and data model | Per-account isolation, verified login, password reset, scoped credentials, cart locks and replay tests | Delivery to arbitrary email accounts requires verified sender setup |
 | Commerce | Filters, per-restaurant results, ETA, closures, order status and cancellation covered | Simulated delivery only |
-| MCP | Discovery, input/output contracts, real HTTP SDK calls, read/cart/order permissions and approval flow | Check exact required names against the full assignment and run against public HTTPS |
+| MCP | Discovery, input/output contracts, real HTTP SDK calls, read/cart/order permissions and approval flow | Hosted MCP tests by the organizer remain independent of local tests |
 | Agent | Browser regressions, follow-ups, selection, fallback and live Gemini | Open-ended language remains probabilistic |
 | Guardrails | Test cases for diet, allergies, unverified restrictions, injection, stale approvals and cumulative cost | Hidden tests unavailable |
 | Evals | Reproducible scenario, supplied-intent, Chromium and live commands | Six supplied targets cannot be exercised |
-| Engineering | Tracked source, local PostgreSQL, Dockerfile, Render blueprint, lint checks and docs | Latest local changes have no remote CI or public deployment evidence |
-| Bonus candidate | Group meal comparison and dedicated tool activity panel run locally | Organizer determines eligibility and scoring |
+| Engineering | Tracked source, local PostgreSQL, Dockerfile, Render blueprint, lint checks and docs | [Current build checks](https://github.com/prashanthpolisetty/Twiggy-Genie/actions) · [Public health](https://twiggy-genie-ur0m.onrender.com/health) |
+| Bonus candidate | Hinglish, time-based suggestions and optional browser speech controls | Speech tests use simulated browser events. Device support varies |
 
 ## Assessment boundaries
 

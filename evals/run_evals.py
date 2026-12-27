@@ -3,7 +3,10 @@
 import asyncio
 import json
 import logging
+import math
+import os
 import sys
+import time
 from collections import Counter
 from uuid import uuid4
 
@@ -21,7 +24,7 @@ def evaluate(example):
     p = example["profile"]
     expected = example["expect"]
     lat, lng = CITIES[p["city"]]
-    result = {"id": example["id"], "status": "fail"}
+    result = {"id": example["id"], "status": "fail", "tool_calls": 0, "turn_ms": []}
     with engine.begin() as db:
         uid = query(
             db,
@@ -36,9 +39,15 @@ def evaluate(example):
     c.cookies.set(auth.COOKIE, cookie)
 
     def post(path, **body):
+        start = time.perf_counter()
         r = c.post("/api/v1/" + path, json=body)
+        if path == "chat":
+            result["turn_ms"].append(round((time.perf_counter() - start) * 1000, 2))
         r.raise_for_status()
-        return r.json()
+        data = r.json()
+        if path == "chat":
+            result["tool_calls"] += len(data.get("trace", []))
+        return data
 
     def orders():
         r = c.get("/api/v1/orders")
@@ -151,7 +160,22 @@ def main():
     setup()
     cases = json.loads((ROOT / "data/intents.json").read_text(encoding="utf8"))
     results = [evaluate(x) for x in cases]
+    times = sorted(ms for row in results for ms in row["turn_ms"])
+    # Count a failed constraint assertion once per case. A missing catalogue
+    # target is reported separately and never credited as a successful test.
+    violations = {
+        "order created before consent", "unavailable restaurant", "allergen conflict",
+        "diet", "Jain", "budget", "ETA or spice", "wrong quantity", "approval bypass",
+        "unauthorized placement", "incorrect order", "unexpected substitution",
+    }
     summary = {
+        "task_success_pct": round(100 * sum(r["status"] == "pass" for r in results) / len(cases), 2),
+        "constraint_violations": sum(r.get("reason") in violations for r in results),
+        "avg_tool_calls_per_case": round(sum(r["tool_calls"] for r in results) / len(cases), 2),
+        "chat_turns": len(times),
+        "mean_chat_ms": round(sum(times) / len(times), 2) if times else None,
+        "p95_chat_ms": times[math.ceil(.95 * len(times)) - 1] if times else None,
+        "model_cost_usd": 0 if os.getenv("TWIGGY_OFFLINE") == "1" else None,
         "attempted": len(cases),
         "counts": dict(Counter(x["status"] for x in results)),
         "modes": dict(Counter(x.get("mode", "error") for x in results)),
