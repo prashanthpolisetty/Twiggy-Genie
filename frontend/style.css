@@ -17,20 +17,21 @@ h3{font-size:19px}
 .wrap{width:min(1300px,92%);margin:auto}
 .row{display:flex;align-items:center;justify-content:space-between}
 header{background:white;border-bottom:1px solid var(--line)}
-header .wrap{height:80px;gap:24px}
+header .wrap{height:80px;gap:24px;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center}
 .brand{font-size:24px;letter-spacing:-1.2px;white-space:nowrap}
 .brand span{color:#e45828}
 .loc,nav,.phoneNav{font-size:14px}
-.loc{margin-right:auto;border-left:1px solid var(--line);padding:5px 0 5px 24px}
+.loc{margin-right:auto;border-left:1px solid var(--line);padding:5px 0 5px 24px;white-space:nowrap}
 .loc svg:first-child{color:#ed642d}
-nav,.phoneNav{display:flex;gap:26px}
+nav,.phoneNav{display:flex;gap:26px;align-items:center;white-space:nowrap}
+nav button,.phoneNav button{white-space:nowrap}
 .phoneNav,.hideChat,.chatOpen.solid{display:none}
 .circle,.bordered,.chips button,.chip,.sort{border:1px solid #dfe2da;border-radius:50px;background:white}
-.circle{height:41px;width:41px}
+.circle{height:41px;width:41px;flex:none}
 .bordered,.solid{padding:11px 19px;border-radius:13px;font-size:14px}
 .solid,.on.on.on{background:var(--green);color:white}
 .solid:hover,.chatFoot form button:hover{background:#0d4a36;color:white}
-.bag{padding:9px 16px;border-radius:99px}
+.bag{padding:9px 16px;border-radius:99px;white-space:nowrap}
 .bag em{background:white;color:var(--green);font:700 12px/22px "Segoe UI",sans-serif;border-radius:50%;min-width:22px}
 main.wrap{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,29vw,394px);gap:28px;margin:28px auto 50px}
 .hero{background:#ffe5b6;position:relative;border-radius:26px;padding:30px 36px;overflow:hidden;isolation:isolate}
@@ -63,8 +64,7 @@ article,aside{border:1px solid var(--line);border-radius:21px;background:#fff;ov
 .hero{container-type:inline-size}
 h1{font-size:min(60px,7.15cqw)}
 .info{padding:16px}
-.title{font-size:16px;font-weight:700;letter-spacing:-.25px;justify-content:start;width:100%}
-.title{align-items:baseline;text-align:left;line-height:1.24}
+.title{font-size:16px;font-weight:700;letter-spacing:-.25px;justify-content:start;width:100%;align-items:baseline;text-align:left;line-height:1.24}
 .title span{overflow-wrap:anywhere}
 article{display:flex;flex-direction:column}
 .info{display:flex;flex-direction:column;flex:1}
@@ -78,7 +78,7 @@ article{display:flex;flex-direction:column}
 .counter button{padding:8px}
 aside{height:clamp(565px,calc(100dvh - 136px),790px);position:sticky;top:20px;display:flex;flex-direction:column;border-radius:24px;box-shadow:0 8px 26px #25413108}
 .chatHead{padding:20px 22px;background:#e7f3ea;border-bottom:1px solid #d8eadd}
-.chatHead button{width:34px;height:34px}
+.chatHead button{width:34px;height:34px;flex:none}
 .avatar{height:45px;width:45px;display:grid;place-items:center;border-radius:15px;background:#fff}
 small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
 .messages{padding:22px;overflow:auto;flex:1;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
@@ -180,9 +180,6 @@ summary{display:list-item;color:var(--green);padding:8px 0}
 .venue .info{padding:13px}
 .showItems{margin:14px auto -5px;font-size:13px}
 .showItems[aria-expanded=true] svg{transform:rotate(180deg)}
-.chatVenue{margin-top:13px}
-.chatVenue .menuLink{font-size:15px;justify-content:space-between;text-align:left;width:100%;font-weight:700}
-.chatVenue .pick{padding:8px 0}
 @media(max-width:1120px) and (min-width:941px), (max-width:760px){
  .venue{padding:0 13px 13px}
  .venue .cards{display:flex;flex-direction:column;gap:0}
@@ -282,7 +279,57 @@ body:has(.expandedChat){overflow:hidden}
 .chatFoot form button{flex-shrink:0}
 .chatFoot form .voiceIcon{color:var(--green);background:#eef6f1}
 .chatFoot form .voiceIcon[aria-expanded=true],.chatFoot form .voiceIcon:hover{background:#d2ecdc;color:#124635}
-.voiceOptions,.speechStatus{display:block;margin-bottom:8px;background:#f1f8f3;padding:9px 12px;border-radius:13px;font-size:13px;color:#235740}
-.voiceOptions .row{gap:6px;flex-wrap:wrap;margin-top:8px}
-.voiceOptions select,.voiceOptions button{font-size:12px;padding:7px 9px;width:auto}
-.voiceOptions svg,.chatFoot form .voiceIcon svg{width:17px;height:17px}
+
+/* Final responsive polish: keep the desktop shell on one line and make touch layouts breathe. */
+header .wrap>div:first-child,header .wrap>div:last-child{flex:none}
+header nav{flex:0 0 auto;gap:clamp(10px,1.6vw,22px)}
+header nav button{font-size:13px;gap:6px}
+header .loc{min-width:0;max-width:32%;overflow:hidden;text-overflow:ellipsis}
+header .loc span{max-width:clamp(110px,17vw,220px)}
+header .wrap>div:last-child{gap:9px}
+.hero{min-height:218px}
+.hero .search{max-width:440px}
+.venue{scroll-margin-top:12px}
+.venueHead{gap:12px}
+.venueHead .menuLink{flex:none}
+.chatHead>div:last-child{gap:4px}
+.chatHead>div:last-child button{border-radius:10px}
+.chatFoot .footlink{padding:5px 10px}
+@media(max-width:1100px) and (min-width:941px){
+ header .wrap{gap:12px}
+ header .brand{font-size:21px}
+ header .loc{max-width:25%;padding-left:10px}
+ header nav{gap:9px}
+ header nav button{font-size:12px}
+ header .bag{padding:8px 10px}
+ main.wrap{grid-template-columns:minmax(0,1fr) 330px;gap:16px}
+ .hero{min-height:196px}
+}
+@media(max-width:940px){
+ header .wrap{height:66px;gap:14px}
+ header .loc{max-width:none}
+ .phoneNav{gap:16px}
+ main.wrap{grid-template-columns:minmax(0,1fr);gap:0}
+ .hero{min-height:0}
+}
+@media(max-width:680px){
+ header .wrap{height:auto;gap:8px}
+ header .wrap>div:first-child{margin-right:auto}
+ header .loc{max-width:100%;width:100%;order:3}
+ header .wrap>div:last-child{margin-left:auto}
+ .phoneNav{padding:10px 5%;gap:8px}
+ .phoneNav button{font-size:12px}
+ .hero{min-height:0}
+ .venue{margin:12px 0 17px}
+ .venueHead{align-items:flex-start}
+ .venueHead .menuLink{font-size:11px}
+ .chatOpen.solid{min-height:46px}
+}
+@media(max-width:380px){
+ .brand{font-size:18px}
+ .bag{min-width:42px}
+ .phoneNav{font-size:12px}
+ .venue{padding-inline:10px}
+ .venue .art{max-width:116px}
+ .venue .info .row{gap:5px}
+}
