@@ -16,6 +16,7 @@ from .auth import identity
 from .commerce import Diet, Rule, Shop
 from .db import PUBLIC, engine
 from .meals import MealRequest, add_plan, plan
+from .timing import MealTime, rank_for_period
 
 url = urlsplit(PUBLIC)
 mcp = FastMCP(
@@ -103,6 +104,7 @@ def search_dishes(
     quantity: int = 1,
     sort_by: Literal["recommended", "price", "eta"] = "recommended",
     max_spice: int = 5,
+    meal_period: MealTime | None = None,
 ) -> contracts.Matches:
     """Find up to 25 eligible dishes. Optional filters only narrow account constraints."""
     with use() as s:
@@ -121,6 +123,8 @@ def search_dishes(
             sort_by,
             max_spice,
         )
+        if meal_period and sort_by == "recommended":
+            items = rank_for_period(items, meal_period)
         return {"items": items[:25], "count": len(items)}
 
 

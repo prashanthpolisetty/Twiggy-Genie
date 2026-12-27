@@ -274,3 +274,15 @@ body:has(.expandedChat){overflow:hidden}
 .chatVenue .pick button.text-left{text-align:left;min-width:0}
 .chatVenue .add{flex-shrink:0}
 @media(max-width:480px){.chatHead{padding:9px}.chatHead button{width:29px}.chatHead small{font-size:10px}.chatLimits{padding:4px 12px}.chatFoot{padding:9px 12px}.chatHead .avatar{display:none}.messages{padding:12px}.chatFoot form input{font-size:16px}}
+
+.demoEntry{border-top:1px solid var(--line);margin-top:18px;padding-top:16px;text-align:center}
+.demoEntry .bordered{color:var(--green);background:#f0f8f2;border-color:#bedbc7;padding:12px}
+.demoEntry small{display:block;margin:8px 0;color:var(--muted);font-size:12px}
+.chatFoot form{gap:5px}
+.chatFoot form button{flex-shrink:0}
+.chatFoot form .voiceIcon{color:var(--green);background:#eef6f1}
+.chatFoot form .voiceIcon[aria-expanded=true],.chatFoot form .voiceIcon:hover{background:#d2ecdc;color:#124635}
+.voiceOptions,.speechStatus{display:block;margin-bottom:8px;background:#f1f8f3;padding:9px 12px;border-radius:13px;font-size:13px;color:#235740}
+.voiceOptions .row{gap:6px;flex-wrap:wrap;margin-top:8px}
+.voiceOptions select,.voiceOptions button{font-size:12px;padding:7px 9px;width:auto}
+.voiceOptions svg,.chatFoot form .voiceIcon svg{width:17px;height:17px}

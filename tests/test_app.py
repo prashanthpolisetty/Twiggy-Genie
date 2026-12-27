@@ -802,3 +802,35 @@ def test_mixed_provider_labels_keep_explicit_restriction(clients, monkeypatch):
     assert "soy" in state["limits"]["allergies"]
     assert state["limits"]["unverified_restriction"] and not state["menu"]
     assert not state["pending"] and not state["orders"]
+
+
+def test_mealtime_suggestions_and_hinglish(clients, monkeypatch):
+    a, *_ = clients
+    assert a.put(api + "/profile", json=profile("Hyderabad", budget=300, allergies=["peanut"])).is_success
+    monkeypatch.setattr(agent, "current_period", lambda: "breakfast")
+    reply = chat_turn(a, "Abhi kya khaun?")
+    assert reply["action"] == "recommend" and reply["trace"] == ["search_dishes"]
+    assert "try karo" in reply["answer"]
+    assert reply["picks"] and all(d["price"] <= 300 and "peanut" not in d["allergens"]
+                                  and d["veg_type"] == "veg" for d in reply["picks"])
+    first = reply["picks"][0]
+    assert chat_turn(a, "pehla wala cart mein dal do")["activity"]["total"] == first["price"]
+    follow = chat_turn(a, "What should I eat now?")
+    assert follow["activity"]["total"] == first["price"]
+    assert all(d["restaurant_id"] == first["restaurant_id"]
+               and d["price"] + first["price"] <= 300 for d in follow.get("picks", []))
+    assert not a.get(api + "/orders").json()
+
+
+def test_ist_ranking_and_hinglish_limits():
+    from backend.language import normalize
+    from backend.timing import current_period, rank_for_period
+
+    assert [current_period(h) for h in (4, 5, 11, 16, 19, 23)] == [
+        "late night", "breakfast", "lunch", "snack", "dinner", "late night"]
+    rows = [{"name": "Biryani"}, {"name": "Idli"}, {"name": "Masala Dosa"}]
+    assert rank_for_period(rows, "breakfast") == [rows[1], rows[2], rows[0]]
+    assert rank_for_period(rows, "dinner") == rows
+    assert normalize("Mujhe veg dosa 300 rupaye ke andar dikhao") == "veg dosa within 300"
+    assert normalize("₹300 se kam dosa dikhao") == "under 300 dosa"
+    assert normalize("Pehla wala add mat karo") != "add first"

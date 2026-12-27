@@ -411,6 +411,7 @@ def safe_args(kwargs):
             "restaurant_id",
             "spicy",
             "sort_by",
+            "meal_period",
             "max_price",
             "max_spice",
             "max_eta",

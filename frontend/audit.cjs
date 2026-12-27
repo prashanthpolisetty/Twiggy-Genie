@@ -204,6 +204,39 @@ async function run(){
    await click("New chat")
    await page.locator(".suggest").first().waitFor()
    metrics.conversation_verified=true
+   const rightNow=await ask("What should I eat now?")
+   assert.equal(rightNow.action,"recommend")
+   assert(rightNow.picks.length>0)
+   assert.deepEqual(rightNow.trace,["search_dishes"])
+   assert.equal(rightNow.activity.total,0)
+   metrics.time_recommendations=true
+   // Exercise the UI contract without recording audio or contacting a speech provider.
+   await page.evaluate(()=>{
+     window.SpeechRecognition=class{
+       start(){setTimeout(()=>{
+         this.onresult({results:[[{transcript:"Abhi kya khaun?"}]]})
+         this.onend()
+       },20)}
+       abort(){}
+     }
+     Object.defineProperty(window,"speechSynthesis",{configurable:true,value:{
+       speak(line){window.lastSpeech=line.text;line.onend({type:"end"})},cancel(){}
+     }})
+     window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
+   })
+   await page.getByRole("textbox",{name:"Ask Genie"}).fill("draft")
+   await page.getByRole("textbox",{name:"Ask Genie"}).fill("")
+   const beforeVoice=requests.filter(path=>path.endsWith("/chat")).length
+   await click("Voice ordering")
+   await click("Start speaking")
+   await page.getByText("Check the text, then press Send.").waitFor()
+   assert.equal(await page.getByRole("textbox",{name:"Ask Genie"}).inputValue(),"Abhi kya khaun?")
+   assert.equal(requests.filter(path=>path.endsWith("/chat")).length,beforeVoice)
+   await click("Send message")
+   await page.locator(".messages .genie .bubble").last().filter({hasText:/try karo/}).waitFor()
+   await click("Read latest reply aloud")
+   assert.match(await page.evaluate(()=>window.lastSpeech),/try karo/)
+   metrics.speech_controls_with_stubs=true
    assert.deepEqual(errors,[])
    console.log(JSON.stringify(metrics))
  }catch(e){console.error("Last response",await page.locator(".messages .bubble").last().textContent({timeout:700}).catch(()=>""),errors);throw e}finally{await browser.close()}

@@ -1,3 +1,4 @@
+import {Composer} from "./voice"
 import {Account,Connections,Preferences,api} from "./account"
 import React,{useEffect,useState,useRef,useMemo} from "react"
 import {Maximize2,Minimize2,Store,ArrowLeft,ChevronRight} from "lucide-react"
@@ -35,9 +36,9 @@ function results(menu,f){
  if(f.rid||dishes.length)return byRestaurant(dishes,f.sort)
  return byRestaurant(pool.filter(d=>match(d.name,d.id,d.restaurant,d.restaurant_id,d.cuisine)),f.sort)
 }
-const welcome={text:"Hi, I’m Genie! Tell me what you’re craving, your budget, or any allergies. I’ll help you find a meal."}
+const welcome={text:"Hi, I’m Genie! Ask in English or Hinglish. Try “Abhi kya khaun?” for meal ideas based on the time in India."}
 const brand=<div className="flex items-center gap-2"><Logo/><strong className="brand">Twiggy<span> Genie</span></strong></div>
-const samples=["Veg dinner for 3 within ₹600","Spicy veg under ₹300, no peanuts","Jain lunch without gluten","Dosa in 30 minutes"]
+const samples=["What should I eat now?","Veg dinner for 3 within ₹600","Spicy veg under ₹300, no peanuts","Jain lunch without gluten","Mujhe veg dosa 300 rupaye ke andar dikhao"]
 
 function Logo({small=false}){
  return <svg aria-hidden="true" width={small?35:42} viewBox="0 0 50 50">
@@ -290,7 +291,8 @@ function App(){
     </div>
     <div className="chatFoot">
       {count>0&&<button className="solid wide mb-3" onClick={()=>M("Cart")}><ShoppingBag/>{count} in cart · {money(s.quote.total)}<ArrowRight/></button>}
-      <form onSubmit={e=>{e.preventDefault();send(prompt)}}><input aria-label="Ask Genie" maxLength={400} placeholder="Ask Genie for a meal…" value={prompt} onChange={e=>T(e.target.value)}/><button aria-label="Send message" disabled={!prompt.trim()||busy}><ArrowUp/></button></form>
+      <Composer text={prompt} setText={T} send={send} busy={busy||thinking} active={!modal&&(mobile||large||!window.matchMedia("(max-width: 940px)").matches)}
+        reply={chat.at(-1)?.user?"":chat.at(-1)?.text||""}/>
       <button className="footlink" onClick={()=>M("Tool activity")}><ShieldCheck/>View tool activity <ArrowRight/></button>
     </div>
   </aside>

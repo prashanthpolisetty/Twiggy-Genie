@@ -31,6 +31,7 @@ from .language import (
     number,
 )
 from .semantics import fallback, local, model_message, proposal
+from .timing import current_period, matches
 from .tools import invoke
 from .verification import verify
 
@@ -286,6 +287,41 @@ async def decide(state):
                 "I can help with food searches and your cart. Please rephrase your request.",
                 action="refuse",
             )
+        if t == "what should i eat now":
+            period = current_period()
+            quote = s.quote()
+            cap = s.limits()["budget"]
+            params = {"meal_period": period}
+            if cap is not None:
+                params["max_price"] = max(0, cap - quote["total"])
+            if quote["items"]:
+                params["restaurant_id"] = quote["items"][0]["restaurant_id"]
+            state["objective"]["tool"] = "search_dishes"
+            items = (await tool("search_dishes", **params))["items"][:3]
+            hindi = state["message"].lower().strip().startswith(("abhi", "अभी"))
+            if not items:
+                return reply(
+                    "Abhi aapki limits mein koi option nahi mila." if hindi else
+                    "No matching picks right now. I kept your cart and limits unchanged.",
+                    action="alternative",
+                )
+            # Preserve the same visual order used by the grouped option cards.
+            groups = {}
+            for item in items:
+                groups.setdefault(item["restaurant_id"], []).append(item)
+            items = [item for group in groups.values() for item in group]
+            best = items[0]
+            fits = matches(best, period)
+            if hindi:
+                lead = f"Abhi {period} ke liye" if fits else "Aapki limits ke hisaab se"
+                line = f"{lead} {best['name']} try karo. ₹{best['price']} mein, lagbhag {best['eta']} min."
+            else:
+                lead = f"My {period} pick" if fits else f"An available alternative for {period}"
+                line = f"{lead} in {s.p['city']} is {best['name']} at ₹{best['price']}, about {best['eta']} min."
+            return {
+                **reply(line, items, "recommend"),
+                "search": {"quantity": 1, **params},
+            }
         if req.kind == "adjust":
             key = cart_line(req.target)
             if not key:

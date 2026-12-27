@@ -86,6 +86,20 @@ WORDS = {
     "paanch": "five",
 }
 ALIASES = {
+    "abhi kya khau": "what should i eat now",
+    "abhi kya khaun": "what should i eat now",
+    "abhi kya khana chahiye": "what should i eat now",
+    "abhi kuch suggest karo": "what should i eat now",
+    "अभी क्या खाऊं": "what should i eat now",
+    "suggest something now": "what should i eat now",
+    "what should i eat right now": "what should i eat now",
+    "what should i eat": "what should i eat now",
+    "kitne paise bache": "how much can i still spend",
+    "budget kitna bacha hai": "how much can i still spend",
+    "sabse sasta dikhao": "cheapest",
+    "sabse jaldi": "fastest",
+    "pehla wala hata do": "remove first",
+    "mera order kaha hai": "order status",
     "cart dikhao": "show cart",
     "कार्ट दिखाओ": "show cart",
     "mera cart dikhao": "show cart",
@@ -147,6 +161,7 @@ SET_LINE = re.compile(
     + r")"
 )
 DIRECT = {
+    "what should i eat now",
     "yes",
     "confirm",
     "checkout",
@@ -190,6 +205,10 @@ def normalize(raw):
     t = re.sub(r"^please | please$", "", t)
     if t in ALIASES:
         return ALIASES[t]
+    t = re.sub(r"\b(?:rupee|rs|rupay|rupaye|rupees|रुपये)\.?\s*(?=\d)", "₹", t)
+    t = re.sub(r"₹\s*(\d+)(?=\s+(?:ke andar|tak|se kam)\b)", r"\1", t)
+    if not re.search(r"\b(?:mat|nahi|not|never)\b", t):
+        t = re.sub(r"(?: dikhao| dikha do| batao| दिखाओ)$", "", t)
     t = t.replace("जोड़ दो", "add karo").replace("डाल दो", "add karo")
     t = " ".join(WORDS.get(w, w) for w in t.split())
     t = re.sub(r"(\d+)\s*(?:rupees\s*)?(?:ke andar|के अंदर|tak|तक)\b", r"within \1", t)
@@ -206,7 +225,7 @@ def normalize(raw):
     )
     t = re.sub(r"^(?:मुझे|mujhe) ", "", t)
     selected = re.fullmatch(
-        r"(first|second|third)(?: one)? (?:cart mein |cart me |कार्ट में )?(?:add karo|add kar do|daal do|जोड़ो|जोड़ दो|ऐड करो|डाल दो)",
+        r"(first|second|third)(?: one)? (?:cart mein |cart me |कार्ट में )?(?:add karo|add kar do|daal do|dal do|add kardo|जोड़ो|जोड़ दो|ऐड करो|डाल दो)",
         t,
     )
     if selected:
